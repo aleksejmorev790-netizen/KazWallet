@@ -1,0 +1,14 @@
+node_modules/
+android/app/build/
+android/build/
+android/.gradle/
+android/app/google-services.json
+android/keystore.properties
+*.keystore
+*.jks
+.idea/
+*.iml
+local.properties
+www/index.html.bak*
+www/index.html.broken-qwen
+wallet.html

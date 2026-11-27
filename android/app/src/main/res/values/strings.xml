@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KazWallet</string>
+    <string name="title_activity_main">KazWallet</string>
+    <string name="package_name">com.kazcoin.wallet</string>
+    <string name="custom_url_scheme">com.kazcoin.wallet</string>
+</resources>

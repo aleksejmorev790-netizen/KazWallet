@@ -1,0 +1,6 @@
+{
+  "appId": "com.kazcoin.wallet",
+  "appName": "KazWallet",
+  "webDir": "www",
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}

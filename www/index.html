@@ -1,0 +1,426 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KazWallet</title>
+<style>
+:root{--bg:#10161F;--card:#16202D;--card2:#1F2C3D;--text:#fff;--sub:#8794A7;--acc:#45AEF5;--ok:#4FD18B;--bad:#ED5F5F}
+[data-theme=light]{--bg:#F3F5F8;--card:#fff;--card2:#E6EBF1;--text:#0F1620;--sub:#6B7686;--acc:#0088CC;--ok:#1FA463;--bad:#D63B3B}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Roboto,sans-serif;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);min-height:100vh}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+input,textarea{width:100%;background:var(--card2);color:var(--text);border:0;border-radius:14px;padding:14px;font:inherit;outline:0}
+.sub{color:var(--sub);font-size:14px}.wrap{max-width:480px;margin:0 auto;padding:12px 16px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+.ic{width:42px;height:42px;border-radius:50%;background:var(--card);display:grid;place-items:center}
+.ic svg{width:22px;height:22px;stroke:var(--text);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chip{background:var(--card);border-radius:20px;padding:10px 16px;font-size:14px}
+.bal{text-align:center;padding:28px 0 18px}.big{font-size:40px;font-weight:700}
+.actions{display:flex;gap:10px;margin:8px 0 14px}
+.actions button{flex:1;background:var(--card);border-radius:16px;padding:14px 4px;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.actions b{font-size:20px;color:var(--acc)}
+.banner{background:var(--card2);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.banner a{color:var(--acc);font-weight:600;white-space:nowrap}
+.list{background:var(--card);border-radius:18px;overflow:hidden}
+.row{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--card2);gap:10px;cursor:pointer}
+.row:last-child{border:0}.in{color:var(--ok)}.out{color:var(--bad)}
+.btn{width:100%;background:var(--acc);color:#fff;border-radius:14px;padding:15px;font-weight:600;margin-top:12px}
+.btn.sec{background:var(--card2);color:var(--text)}
+.center{min-height:90vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;gap:6px}
+.logo{width:70px;height:70px;border-radius:22px;background:var(--acc);display:grid;place-items:center;font-size:34px;font-weight:700;color:#fff;margin-bottom:10px}
+.dots{display:flex;gap:8px;margin:18px 0;min-height:14px;flex-wrap:wrap;justify-content:center;max-width:300px}.dots i{width:14px;height:14px;border-radius:50%;background:var(--acc)}
+.pad{display:grid;grid-template-columns:repeat(3,78px);gap:14px}
+.pad button{height:64px;border-radius:50%;background:var(--card);font-size:24px}
+.pad button.fp{font-size:28px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:5}
+.sheet{background:var(--bg);width:100%;max-width:480px;margin:0 auto;border-radius:24px 24px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.qr{background:#fff;border-radius:18px;padding:12px;display:inline-block;margin:10px 0}
+.addr{word-break:break-all;font-size:13px;color:var(--sub);margin:6px 0 10px}
+label{display:block;font-size:13px;color:var(--sub);margin:12px 0 6px}
+.srow{display:flex;justify-content:space-between;align-items:center;padding:16px;border-bottom:1px solid var(--card2);cursor:pointer}
+.srow:last-child{border:0}a{color:var(--acc);text-decoration:none}
+.sw{width:46px;height:26px;border-radius:13px;background:var(--card2);position:relative;flex:none}.sw.on{background:var(--acc)}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}.sw.on::after{left:23px}
+h3{margin:18px 4px 8px;font-size:13px;color:var(--sub);text-transform:uppercase;letter-spacing:.5px}
+.tabs{display:flex;background:var(--card);border-radius:14px;padding:4px;margin-bottom:12px}
+.tabs button{flex:1;padding:10px;border-radius:11px;background:transparent;color:var(--sub);font-weight:600}
+.tabs button.on{background:var(--card2);color:var(--text)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--card2);padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:.3s;z-index:9;pointer-events:none;max-width:85%;text-align:center}
+#pull{position:fixed;top:0;left:50%;transform:translate(-50%,-100%);background:var(--card2);padding:6px 16px;border-radius:0 0 14px 14px;font-size:13px;transition:.2s;z-index:4}
+#pull.show{transform:translate(-50%,0)}
+.kv{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--card2);font-size:14px;gap:10px}
+.kv:last-child{border:0}.kv b{word-break:break-all;text-align:right}
+.lang{display:flex;background:var(--card2);border-radius:12px;padding:3px}
+.lang button{padding:6px 14px;border-radius:9px;font-size:13px;font-weight:600;color:var(--sub)}
+.lang button.on{background:var(--acc);color:#fff}
+.slider{position:relative;height:60px;background:var(--card2);border-radius:30px;margin-top:18px;overflow:hidden;user-select:none;touch-action:none}
+.slider-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--sub);font-weight:600;font-size:14px;pointer-events:none}
+.slider-fill{position:absolute;top:0;left:0;height:100%;background:var(--acc);opacity:.18;border-radius:30px;pointer-events:none}
+.slider-handle{position:absolute;top:3px;left:3px;width:54px;height:54px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;cursor:grab}
+.slider.done .slider-handle{background:var(--ok)}
+.slider.done .slider-label{color:var(--text)}
+.confirm-row{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--card2);font-size:15px}
+.confirm-row:last-child{border:0}.confirm-row b{text-align:right;word-break:break-all;max-width:60%}
+.confirm-row.total b{color:var(--acc);font-size:18px}
+.avatar{width:56px;height:56px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-size:22px;font-weight:700;margin:0 auto 14px}
+.sheet-icon{width:64px;height:64px;border-radius:20px;background:var(--acc);display:grid;place-items:center;font-size:28px;color:#fff;margin:4px auto 16px}
+.sheet-title{text-align:center;font-size:19px;font-weight:700;margin:0 0 4px}
+.sheet-sub{text-align:center;color:var(--sub);font-size:14px;margin:0 0 20px}
+.addr-card{background:var(--card2);border-radius:14px;padding:14px;font-size:13px;color:var(--sub);word-break:break-all;text-align:center;margin-bottom:18px}
+.field{background:var(--card2);border-radius:14px;padding:10px 14px;margin-bottom:14px}
+.field label{margin:0 0 2px;font-size:12px;color:var(--sub)}
+.field input{background:transparent;padding:4px 0;font-size:16px}
+</style></head><body>
+<div id="pull"></div>
+<div id="app"></div><div id="toast"></div>
+<script src="qrcode.js"></script>
+<script>
+const BASE='https://kazcoin.duckdns.org:5000';
+const CUR='KAZ';
+const P=(window.Capacitor&&window.Capacitor.Plugins)||{};
+const NB=()=>P.NativeBiometric;
+const $=s=>document.querySelector(s);
+const S={accounts:[],cur:0,pin:null,bal:null,hist:[],info:{},contacts:[],set:{theme:'dark',notif:true,bio:false,lang:'ru',hideBal:false},view:'home',timer:null,show:30,tab:'ops'};
+
+const I18N={
+ ru:{createWallet:'Создать новый кошелёк',haveSeed:'У меня есть сид-фраза',walletTitle:'KazWallet',walletTag:'Кошелёк KazCoin',
+  writeSeed:'Запишите сид-фразу',seedWarn:'Это единственный способ восстановить кошелёк. Никому её не показывайте.',iSaved:'Я записал(а)',
+  importTitle:'Импорт',seedLabel:'Сид-фраза',continueBtn:'Продолжить',back:'Назад',
+  enterPin:'Введите PIN',makePin:'Придумайте PIN',pinHint:'От 4 до 16 цифр',repeatPin:'Повторите PIN',confirm:'Подтвердить',cancel:'Отмена',pinMismatch:'PIN не совпал',pinMin:'Минимум 4 цифры',wrongPin:'Неверный PIN',
+  receiveBtn:'Получить',sendBtn:'Отправить',ops:'Операции',mining:'Майнинг',noOps:'Пока нет операций',noMining:'Пока нет наград за майнинг',
+  received:'Получено',sent:'Отправлено',miningReward:'Награда за блок',pending:'ожидает',block:'блок',
+  seedBannerText:'Сид-фраза ещё не подтверждена',seedBannerLink:'Показать',
+  getKaz:'Получить '+CUR,amountOpt:'Сумма (необязательно)',copyAddr:'Скопировать адрес',share:'Поделиться',copied:'Скопировано',copyFail:'Не удалось скопировать',
+  sendTitle:'Отправить',balanceLbl:'Баланс',recipientAddr:'Адрес получателя',amountLbl:'Сумма',feeLbl:'Комиссия',needAddrAmount:'Укажите адрес и сумму',sendConfirm:'Отправить {amount} '+CUR+'\nна {addr}\nКомиссия: {fee}',sentOk:'Отправлено',noServer:'Нет связи с сервером',
+  saveContactQ:'Сохранить этот адрес в адресную книгу?',yes:'Да',no:'Нет',
+  settings:'Настройки',general:'Основное',darkTheme:'Тёмная тема',notifTx:'Уведомления о переводах',security:'Безопасность',bioLogin:'Вход по отпечатку',bioUnavailable:'На телефоне не настроен отпечаток',bioOn:'Отпечаток включён',bioFail:'Не удалось включить отпечаток',changePin:'Сменить PIN',pinChanged:'PIN изменён',showSeed:'Показать сид-фразу',renameAddr:'Переименовать адрес',name:'Название',save:'Сохранить',
+  contactsTitle:'Адресная книга',links:'Ссылки',webWallet:'Веб-кошелёк',nodeApi:'API ноды',account:'Аккаунт',exitWallet:'Выйти с этого кошелька',deleteAll:'Удалить все кошельки с устройства',
+  exitWalletConfirm:'Выйти с кошелька «{name}»?\nОн будет удалён с этого устройства. Без сид-фразы вернуть доступ будет невозможно.',loggedOut:'Вы вышли с кошелька',deleteAllConfirm:'Будут удалены ВСЕ кошельки с устройства. Без сид-фраз вернуть их будет невозможно. Продолжить?',
+  addressesTitle:'Адреса',addAddress:'Добавить адрес',createNew:'Создать новый',importBtn:'Импортировать',
+  language:'Язык',noServerAddr:'Не удалось получить адрес',noSeedFromServer:'Сервер не вернул сид-фразу',
+  contactsEmpty:'Пока нет контактов',addContact:'Добавить контакт',contactName:'Имя',contactAddr:'Адрес',add:'Добавить',fillBoth:'Заполните имя и адрес',delete:'Удалить',pick:'Выбрать',
+  txDetails:'Детали транзакции',type:'Тип',amount:'Сумма',fee:'Комиссия',addrOther:'Адрес',status:'Статус',date:'Дата',confirmed:'Подтверждено',
+  notifReceivedTitle:'Получено {amount} '+CUR,notifReceivedBody:'От {from}',notifConfirmedTitle:'Перевод подтверждён',notifConfirmedBody:'{amount} '+CUR+' зачислено в блок',
+  pullRefresh:'Потяните для обновления',releaseRefresh:'Отпустите для обновления',refreshed:'Обновлено',
+  lock:'Заблокировать',paste:'Вставить',confirmSend:'Подтвердите перевод',sendTo:'Получателю',sendAmount:'Сумма',sendFee:'Комиссия',sendTotal:'Итого',sendCancel:'Отмена',swipeToSend:'Проведите для отправки',sending:'Отправка...',saveContactTitle:'Сохранить контакт?',saveContactSub:'Вы отправили перевод на новый адрес',contactNamePh:'Например: Мама, Обменник',skip:'Пропустить',confirmTitle:'Подтвердите действие',proceed:'Продолжить',hideBalance:'Скрывать баланс',walletWiped:'Неверный PIN введён 3 раза. Кошелёк удалён с устройства.'},
+ en:{createWallet:'Create new wallet',haveSeed:'I have a seed phrase',walletTitle:'KazWallet',walletTag:'KazCoin wallet',
+  writeSeed:'Write down your seed phrase',seedWarn:'This is the only way to recover your wallet. Never show it to anyone.',iSaved:"I've saved it",
+  importTitle:'Import',seedLabel:'Seed phrase',continueBtn:'Continue',back:'Back',
+  enterPin:'Enter PIN',makePin:'Create a PIN',pinHint:'4 to 16 digits',repeatPin:'Repeat PIN',confirm:'Confirm',cancel:'Cancel',pinMismatch:"PIN didn't match",pinMin:'Minimum 4 digits',wrongPin:'Wrong PIN',
+  receiveBtn:'Receive',sendBtn:'Send',ops:'Activity',mining:'Mining',noOps:'No transactions yet',noMining:'No mining rewards yet',
+  received:'Received',sent:'Sent',miningReward:'Block reward',pending:'pending',block:'block',
+  seedBannerText:'Seed phrase not confirmed yet',seedBannerLink:'Show',
+  getKaz:'Receive '+CUR,amountOpt:'Amount (optional)',copyAddr:'Copy address',share:'Share',copied:'Copied',copyFail:'Could not copy',
+  sendTitle:'Send',balanceLbl:'Balance',recipientAddr:"Recipient's address",amountLbl:'Amount',feeLbl:'Fee',needAddrAmount:'Enter address and amount',sendConfirm:'Send {amount} '+CUR+'\nto {addr}\nFee: {fee}',sentOk:'Sent',noServer:'No connection to server',
+  saveContactQ:'Save this address to your contacts?',yes:'Yes',no:'No',
+  settings:'Settings',general:'General',darkTheme:'Dark theme',notifTx:'Transaction notifications',security:'Security',bioLogin:'Fingerprint login',bioUnavailable:'Fingerprint is not set up on this phone',bioOn:'Fingerprint enabled',bioFail:'Could not enable fingerprint',changePin:'Change PIN',pinChanged:'PIN changed',showSeed:'Show seed phrase',renameAddr:'Rename address',name:'Name',save:'Save',
+  contactsTitle:'Address book',links:'Links',webWallet:'Web wallet',nodeApi:'Node API',account:'Account',exitWallet:'Log out of this wallet',deleteAll:'Delete all wallets from device',
+  exitWalletConfirm:'Log out of wallet "{name}"?\nIt will be removed from this device. Without the seed phrase you will not be able to recover it.',loggedOut:'Logged out of wallet',deleteAllConfirm:'ALL wallets will be removed from this device. Without seed phrases you will not be able to recover them. Continue?',
+  addressesTitle:'Addresses',addAddress:'Add address',createNew:'Create new',importBtn:'Import',
+  language:'Language',noServerAddr:'Could not get address',noSeedFromServer:'Server did not return a seed phrase',
+  contactsEmpty:'No contacts yet',addContact:'Add contact',contactName:'Name',contactAddr:'Address',add:'Add',fillBoth:'Fill in name and address',delete:'Delete',pick:'Select',
+  txDetails:'Transaction details',type:'Type',amount:'Amount',fee:'Fee',addrOther:'Address',status:'Status',date:'Date',confirmed:'Confirmed',
+  notifReceivedTitle:'Received {amount} '+CUR,notifReceivedBody:'From {from}',notifConfirmedTitle:'Transfer confirmed',notifConfirmedBody:'{amount} '+CUR+' confirmed in a block',
+  pullRefresh:'Pull to refresh',releaseRefresh:'Release to refresh',refreshed:'Updated',
+  lock:'Lock',paste:'Paste',confirmSend:'Confirm transfer',sendTo:'To',sendAmount:'Amount',sendFee:'Fee',sendTotal:'Total',sendCancel:'Cancel',swipeToSend:'Swipe to send',sending:'Sending...',saveContactTitle:'Save this contact?',saveContactSub:'You sent a transfer to a new address',contactNamePh:'e.g. Mom, Exchange',skip:'Skip',confirmTitle:'Confirm action',proceed:'Proceed',hideBalance:'Hide balance',walletWiped:'Wrong PIN entered 3 times. Wallet removed from this device.'}
+};
+function tr(key,vars){let s=(I18N[S.set.lang]||I18N.ru)[key]||key;if(vars)Object.keys(vars).forEach(k=>s=s.split('{'+k+'}').join(vars[k]));return s}
+
+const ICON={paste:'<svg viewBox="0 0 24 24" style="width:20px;height:20px;stroke:var(--text);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>',book:'<svg viewBox="0 0 24 24" style="width:20px;height:20px;stroke:var(--text);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',scan:'<svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>',gear:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'};
+
+const store={
+ async get(k){try{if(P.Preferences)return(await P.Preferences.get({key:k})).value}catch(e){}return localStorage.getItem(k)},
+ async set(k,v){try{if(P.Preferences){await P.Preferences.set({key:k,value:v});return}}catch(e){}localStorage.setItem(k,v)},
+ async del(k){try{if(P.Preferences){await P.Preferences.remove({key:k});return}}catch(e){}localStorage.removeItem(k)}
+};
+const te=new TextEncoder(),td=new TextDecoder();
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function dk(pin,salt){const m=await crypto.subtle.importKey('raw',te.encode(pin),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function enc(pin,obj){const s=crypto.getRandomValues(new Uint8Array(16)),i=crypto.getRandomValues(new Uint8Array(12));const c=await crypto.subtle.encrypt({name:'AES-GCM',iv:i},await dk(pin,s),te.encode(JSON.stringify(obj)));return JSON.stringify({s:b64(s),i:b64(i),c:b64(c)})}
+async function dec(pin,str){const o=JSON.parse(str);const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.i)},await dk(pin,ub64(o.s)),ub64(o.c));return JSON.parse(td.decode(p))}
+const saveVault=async()=>store.set('vault',await enc(S.pin,{accounts:S.accounts,cur:S.cur}));
+const saveSet=()=>store.set('settings',JSON.stringify(S.set));
+const saveContacts=()=>store.set('contacts',JSON.stringify(S.contacts));
+
+const app=h=>{$('#app').innerHTML=h};
+const cur=()=>S.accounts[S.cur];
+const short=a=>a&&a.length>14?a.slice(0,8)+'…'+a.slice(-5):(a||'');
+const fmt=n=>isFinite(n)?String(+Number(n).toFixed(4)).replace(/\B(?=(\d{3})+(?!\d))/g,' '):'—';
+const fmtH=n=>S.set.hideBal?'\u2022\u2022\u2022':fmt(n);
+function nameFor(addr){const c=S.contacts.find(x=>x.address===addr);return c?c.name:short(addr)}
+function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;setTimeout(()=>e.style.opacity=0,2200)}
+function modal(h){closeModal();const m=document.createElement('div');m.id='modal';m.innerHTML='<div class="sheet">'+h+'</div>';m.onclick=e=>{if(e.target===m)closeModal()};document.body.appendChild(m)}
+function closeModal(){const m=$('#modal');if(m)m.remove()}
+function setTheme(t){document.documentElement.dataset.theme=t}
+async function api(path,opt){const r=await fetch(BASE+path,opt);const t=await r.text();try{return JSON.parse(t)}catch(e){return{raw:t}}}
+const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+async function copy(t){try{if(P.Clipboard)await P.Clipboard.write({string:t});else await navigator.clipboard.writeText(t);toast(tr('copied'))}catch(e){toast(tr('copyFail'))}}
+function parseQR(t){t=(t||'').trim();let a=t,amount='';const m=t.match(/^[a-z]+:(.*)$/i);if(m)a=m[1];const x=a.split('?');if(x[1])amount=new URLSearchParams(x[1]).get('amount')||'';return{address:x[0].replace(/^\/+/,''),amount}}
+async function scanQR(){const B=P.BarcodeScanner;if(!B){toast('Scanner only works in the app');return null}
+ try{const r=await B.scan({formats:['QR_CODE']});return(r.barcodes&&r.barcodes[0]&&r.barcodes[0].rawValue)||null}catch(e){return null}}
+async function notify(title,body){ /* уведомления отключены */ }
+
+async function bioAvailable(){try{const r=await NB().isAvailable({useFallback:false});return !!r.isAvailable}catch(e){return false}}
+async function bioPin(){try{await NB().verifyIdentity({reason:'KazWallet',title:'KazWallet',useFallback:false});const c=await NB().getCredentials({server:'kazwallet'});return c.password||null}catch(e){return null}}
+async function bioSave(pin){await NB().setCredentials({username:'kazwallet',password:pin,server:'kazwallet'})}
+async function bioDelete(){try{await NB().deleteCredentials({server:'kazwallet'})}catch(e){}}
+
+function askPin(title,sub,opts){opts=opts||{};return new Promise(res=>{let v='';
+ const draw=()=>{app(`<div class="center"><div class="logo">K</div><h2 style="margin:0">${title}</h2><div class="sub">${sub||''}</div><div class="dots">${v.length?v.split('').map(()=>'<i></i>').join(''):'<span class="sub">&nbsp;</span>'}</div><div class="pad">${[1,2,3,4,5,6,7,8,9,opts.bio?'FP':'',0,'⌫'].map(k=>k==='FP'?`<button class="fp" data-k="FP">👆</button>`:`<button data-k="${k}">${k}</button>`).join('')}</div><button class="btn" id="okp" style="max-width:260px;margin-top:22px">${tr('confirm')}</button>${opts.cancel?'<button class="btn sec" id="cnc" style="max-width:260px">'+tr('cancel')+'</button>':''}</div>`);
+  document.querySelectorAll('.pad button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='FP')return res('__bio__');if(k==='⌫')v=v.slice(0,-1);else if(k!==''&&v.length<16)v+=k;draw()});
+  $('#okp').onclick=()=>{if(v.length<4)return toast(tr('pinMin'));res(v)};
+  if(opts.cancel)$('#cnc').onclick=()=>res(null)};draw()})}
+async function newPin(){for(;;){const a=await askPin(tr('makePin'),tr('pinHint'));const b=await askPin(tr('repeatPin'));if(a===b)return a;toast(tr('pinMismatch'))}}
+async function wipeWallet(){await store.del('vault');await store.del('pinAttempts');await bioDelete();S.set.bio=false;await saveSet();S.pin=null;S.accounts=[];clearInterval(S.timer);closeModal();toast(tr('walletWiped'));onboarding()}
+async function checkPin(title,sub,opts){opts=opts||{};
+ const pin=await askPin(title,sub,opts);
+ if(pin===null)return null;
+ if(pin===S.pin){await store.set('pinAttempts','0');return pin}
+ let attempts=(parseInt(await store.get('pinAttempts')||'0',10)||0)+1;
+ await store.set('pinAttempts',String(attempts));
+ if(attempts>=3){await wipeWallet();return '__wiped__'}
+ toast(tr('wrongPin')+' ('+(3-attempts)+')');
+ return undefined}
+
+async function init(){
+ try{Object.assign(S.set,JSON.parse(await store.get('settings')||'{}'))}catch(e){}
+ try{S.contacts=JSON.parse(await store.get('contacts')||'[]')}catch(e){S.contacts=[]}
+ setTheme(S.set.theme);
+ const v=await store.get('vault');
+ if(!v)return onboarding();
+ await unlock(v)}
+function startTimer(){clearInterval(S.timer);S.timer=setInterval(refresh,15000)}
+async function unlock(v){v=v||await store.get('vault');let first=true;
+ let attempts=parseInt(await store.get('pinAttempts')||'0',10)||0;
+ for(;;){let pin=null;
+  if(S.set.bio&&first){pin=await bioPin()}
+  first=false;
+  if(!pin){pin=await askPin(tr('enterPin'),'',{bio:S.set.bio});if(pin==='__bio__'){pin=await bioPin();if(!pin){toast(tr('wrongPin'));continue}}}
+  try{const d=await dec(pin,v);S.accounts=d.accounts;S.cur=d.cur||0;S.pin=pin;await store.set('pinAttempts','0');break}
+  catch(e){
+   attempts++;await store.set('pinAttempts',String(attempts));
+   const left=3-attempts;
+   if(left<=0){
+    await store.del('vault');await store.del('pinAttempts');await bioDelete();S.set.bio=false;await saveSet();
+    toast(tr('walletWiped'));return onboarding()}
+   toast(tr('wrongPin')+' ('+left+')')}}
+ home();refresh();startTimer()}
+function onboarding(){app(`<div class="center"><div class="logo">K</div><h1 style="margin:0">${tr('walletTitle')}</h1><div class="sub" style="margin-bottom:24px">${tr('walletTag')}</div>
+ <button class="btn" id="o1" style="max-width:340px">${tr('createWallet')}</button>
+ <button class="btn sec" id="o2" style="max-width:340px">${tr('haveSeed')}</button></div>`);
+ $('#o1').onclick=()=>addAccount('create');$('#o2').onclick=()=>addAccount('import')}
+async function addAccount(mode){
+ let seed='',address='',backedUp=mode==='import';
+ try{
+  if(mode==='create'){const d=await api('/create_wallet');seed=d.seed_phrase||d.seed||d.mnemonic||'';address=d.address||'';
+   if(!seed){toast(tr('noSeedFromServer'));return S.pin?home():onboarding()}
+   await new Promise(r=>{app(`<div class="wrap"><h2>${tr('writeSeed')}</h2><div class="sub">${tr('seedWarn')}</div><div class="list" style="padding:16px;margin:16px 0;font-size:17px;line-height:1.6">${seed}</div><button class="btn sec" id="cp">${tr('copyAddr')}</button><button class="btn" id="ok">${tr('iSaved')}</button></div>`);$('#cp').onclick=()=>copy(seed);$('#ok').onclick=()=>{backedUp=true;r()}})}
+  else{seed=await new Promise(r=>{app(`<div class="wrap"><h2>${tr('importTitle')}</h2><label>${tr('seedLabel')}</label><textarea id="sd" rows="4"></textarea><button class="btn" id="go">${tr('continueBtn')}</button><button class="btn sec" id="bk">${tr('back')}</button></div>`);$('#go').onclick=()=>r($('#sd').value.trim());$('#bk').onclick=()=>r('')});if(!seed)return S.pin?home():onboarding()}
+  const d=await post('/import_wallet',{seed_phrase:seed});address=d.address||address;
+  if(!address){toast(tr('noServerAddr'));return S.pin?home():onboarding()}
+ }catch(e){toast(tr('noServer'));return S.pin?home():onboarding()}
+ if(!S.pin)S.pin=await newPin();
+ S.accounts.push({name:'Wallet '+(S.accounts.length+1),address,seed,backedUp});S.cur=S.accounts.length-1;
+ await saveVault();S.bal=null;S.hist=[];S.tab='ops';S.show=30;home();refresh();startTimer();registerPushForAll()}
+
+function mapTx(t){return{kind:t.kind,mining:!!t.is_mining,other:t.other||'',amount:Math.abs(Number(t.amount)),fee:Number(t.fee||0),block:t.block,ts:t.timestamp||0,status:t.status||'',id:[t.kind,t.other,t.amount,t.timestamp].join('|')}}
+async function refresh(){const a=cur()&&cur().address;if(!a)return;
+ try{const[b,h,i]=await Promise.all([api('/balance/'+a),api('/history/'+a+'?limit=100'),api('/api')]);
+  S.bal=Number(b.balance);
+  S.hist=[...(h.history||[]),...(h.mining_history||[])].map(mapTx).sort((x,y)=>y.ts-x.ts);
+  S.info=i||{};await detectNew(a);if(S.view==='home'&&!$('#modal'))home()}catch(e){}}
+async function detectNew(a){const k='seen3:'+a;const raw=await store.get(k);let prevMap={};
+ if(raw){try{JSON.parse(raw).forEach(x=>prevMap[x.id]=x.status)}catch(e){}}
+ if(raw){
+  S.hist.filter(t=>t.kind==='in'&&!t.mining&&!(t.id in prevMap)).forEach(t=>notify(tr('notifReceivedTitle',{amount:fmt(t.amount)}),tr('notifReceivedBody',{from:nameFor(t.other)})));
+  S.hist.filter(t=>t.kind==='out'&&!t.mining&&prevMap[t.id]==='pending'&&t.status==='confirmed').forEach(t=>notify(tr('notifConfirmedTitle'),tr('notifConfirmedBody',{amount:fmt(t.amount)})));
+ }
+ await store.set(k,JSON.stringify(S.hist.map(t=>({id:t.id,status:t.status}))))}
+
+function home(){S.view='home';const a=cur();
+ const all=S.hist.filter(t=>S.tab==='mine'?t.mining:!t.mining);
+ const rows=all.slice(0,S.show);
+ const needSeed=!a.backedUp;
+ app(`<div class="wrap"><div class="top"><button class="ic" id="scan">${ICON.scan}</button><button class="chip" id="chip">${a.name} · ${short(a.address)} ▾</button><button class="ic" id="gear">${ICON.gear}</button></div>
+ <div class="bal"><div class="big" id="balTap" style="cursor:pointer">${S.set.hideBal?'\u2022 \u2022 \u2022 \u2022 \u2022':fmt(S.bal)} <span style="font-size:20px;color:var(--sub)">${CUR}</span></div></div>
+ ${needSeed?`<div class="banner"><span>🔑 ${tr('seedBannerText')}</span><a id="showSeedBanner">${tr('seedBannerLink')}</a></div>`:''}
+ <div class="actions"><button id="rcv"><b>↓</b>${tr('receiveBtn')}</button><button id="snd"><b>↑</b>${tr('sendBtn')}</button></div>
+ <div class="tabs"><button id="t1" class="${S.tab==='ops'?'on':''}">${tr('ops')}</button><button id="t2" class="${S.tab==='mine'?'on':''}">${tr('mining')}</button></div>
+ <div class="list">${rows.length?rows.map((t,idx)=>{const inn=t.kind==='in';const d=t.ts?new Date(t.ts*1000).toLocaleString(S.set.lang==='en'?'en-GB':'ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  const title=t.mining?tr('miningReward'):(inn?tr('received'):tr('sent'));
+  const info=t.mining?(t.status==='pending'?tr('pending'):(t.block?tr('block')+' '+t.block:'')):nameFor(t.other)+(t.status==='pending'?' · '+tr('pending'):'');
+  return`<div class="row" data-idx="${idx}"><div><div>${title}</div><div class="sub">${info}${info?' · ':''}${d}</div></div><div class="${inn?'in':'out'}">${inn?'+':'−'}${fmtH(t.amount)}</div></div>`}).join(''):`<div class="row sub" style="justify-content:center;cursor:default">${S.tab==='mine'?tr('noMining'):tr('noOps')}</div>`}</div>
+ ${all.length>S.show?'<button class="btn sec" id="more">···</button>':''}</div>`);
+ $('#scan').onclick=quickScan;$('#gear').onclick=settings;$('#chip').onclick=accountsModal;$('#rcv').onclick=receive;$('#snd').onclick=()=>send();$('#balTap').onclick=async()=>{S.set.hideBal=!S.set.hideBal;await saveSet();home()};
+ $('#t1').onclick=()=>{S.tab='ops';S.show=30;home()};$('#t2').onclick=()=>{S.tab='mine';S.show=30;home()};
+ const sb=$('#showSeedBanner');if(sb)sb.onclick=()=>confirmSeed();
+ const m=$('#more');if(m)m.onclick=()=>{S.show+=30;home()};
+ document.querySelectorAll('.row[data-idx]').forEach(r=>r.onclick=()=>txDetails(rows[+r.dataset.idx]))}
+async function confirmSeed(){const p=await checkPin(tr('enterPin'),'',{cancel:true});if(p===null||p===undefined||p==='__wiped__')return;
+ modal(`<h3 style="margin-top:0">${tr('showSeed')}</h3><div class="list" style="padding:16px;line-height:1.6">${cur().seed}</div><button class="btn sec" id="c">${tr('copyAddr')}</button><button class="btn" id="ok">${tr('iSaved')}</button>`);
+ $('#c').onclick=()=>copy(cur().seed);$('#ok').onclick=async()=>{cur().backedUp=true;await saveVault();closeModal();home()}}
+async function quickScan(){const t=await scanQR();if(!t)return;const q=parseQR(t);send(q.address,q.amount)}
+function accountsModal(){modal(`<h3 style="margin-top:0">${tr('addressesTitle')}</h3><div class="list">${S.accounts.map((x,i)=>`<div class="srow" data-i="${i}"><div><div>${x.name}${i===S.cur?' ✓':''}</div><div class="sub">${short(x.address)}</div></div></div>`).join('')}</div><button class="btn" id="add">${tr('addAddress')}</button>`);
+ document.querySelectorAll('.srow[data-i]').forEach(r=>r.onclick=async()=>{S.cur=+r.dataset.i;S.bal=null;S.hist=[];S.show=30;S.tab='ops';await saveVault();closeModal();home();refresh()});
+ $('#add').onclick=()=>{closeModal();modal(`<button class="btn" id="n1" style="margin:0">${tr('createNew')}</button><button class="btn sec" id="n2">${tr('importBtn')}</button>`);$('#n1').onclick=()=>{closeModal();addAccount('create')};$('#n2').onclick=()=>{closeModal();addAccount('import')}}}
+
+function receive(){const a=cur().address;
+ modal(`<div style="text-align:center"><h2 style="margin:0">${tr('getKaz')}</h2><div class="qr"><canvas id="qc"></canvas></div><div class="addr">${a}</div>
+ <input id="ra" type="number" step="any" placeholder="${tr('amountOpt')}"><button class="btn" id="cp">${tr('copyAddr')}</button><button class="btn sec" id="sh">${tr('share')}</button></div>`);
+ const draw=()=>{const am=$('#ra').value;const txt='kazcoin:'+a+(am?'?amount='+am:'');if(window.QRCode)QRCode.toCanvas($('#qc'),txt,{width:230,margin:0,color:{dark:'#000000',light:'#ffffff'}})};
+ draw();$('#ra').oninput=draw;$('#cp').onclick=()=>copy(a);
+ $('#sh').onclick=async()=>{try{await P.Share.share({text:a})}catch(e){}}}
+
+function txDetails(t){if(!t)return;const inn=t.kind==='in';
+ const d=t.ts?new Date(t.ts*1000).toLocaleString(S.set.lang==='en'?'en-GB':'ru-RU'):'';
+ const title=t.mining?tr('miningReward'):(inn?tr('received'):tr('sent'));
+ modal(`<h3 style="margin-top:0">${tr('txDetails')}</h3><div class="list" style="padding:4px 14px">
+ <div class="kv"><span>${tr('type')}</span><b>${title}</b></div>
+ <div class="kv"><span>${tr('amount')}</span><b>${inn?'+':'−'}${fmtH(t.amount)} ${CUR}</b></div>
+ ${t.fee?`<div class="kv"><span>${tr('fee')}</span><b>${fmtH(t.fee)}</b></div>`:''}
+ ${t.other?`<div class="kv"><span>${tr('addrOther')}</span><b>${t.other}</b></div>`:''}
+ ${t.block?`<div class="kv"><span>${tr('block')}</span><b>${t.block}</b></div>`:''}
+ <div class="kv"><span>${tr('status')}</span><b>${t.status==='confirmed'?tr('confirmed'):tr('pending')}</b></div>
+ <div class="kv"><span>${tr('date')}</span><b>${d}</b></div></div>
+ ${t.other?`<button class="btn sec" id="cpo">${tr('copyAddr')}</button>`:''}
+ ${t.other&&!S.contacts.find(c=>c.address===t.other)?`<button class="btn" id="svc">${tr('addContact')}</button>`:''}`);
+ const cpo=$('#cpo');if(cpo)cpo.onclick=()=>copy(t.other);
+ const svc=$('#svc');if(svc)svc.onclick=()=>{closeModal();addContactFlow(t.other)}}
+
+function addContactFlow(addr){modal(`<h3 style="margin-top:0">${tr('addContact')}</h3><label>${tr('contactName')}</label><input id="cn"><label>${tr('contactAddr')}</label><input id="ca" value="${addr||''}"><button class="btn" id="go">${tr('add')}</button>`);
+ $('#go').onclick=async()=>{const n=$('#cn').value.trim(),a=$('#ca').value.trim();if(!n||!a)return toast(tr('fillBoth'));S.contacts.push({name:n,address:a});await saveContacts();closeModal();toast(tr('copied')==='Скопировано'?'Сохранено':'Saved')}}
+function contactsScreen(pick){const render=()=>{
+ modal(`<h3 style="margin-top:0">${tr('contactsTitle')}</h3><div class="list">${S.contacts.length?S.contacts.map((c,i)=>`<div class="srow" data-i="${i}"><div><div>${c.name}</div><div class="sub">${short(c.address)}</div></div><span data-del="${i}">🗑</span></div>`).join(''):`<div class="srow sub" style="justify-content:center">${tr('contactsEmpty')}</div>`}</div><button class="btn" id="add">+ ${tr('addContact')}</button>`);
+ document.querySelectorAll('.srow[data-i]').forEach(r=>r.onclick=e=>{if(e.target.dataset.del!==undefined&&e.target.dataset.del!==''){const i=+e.target.dataset.del;S.contacts.splice(i,1);saveContacts();render();return}
+  if(pick){pick(S.contacts[+r.dataset.i].address)}else{closeModal()}});
+ $('#add').onclick=()=>{closeModal();addContactFlow()}};render()}
+
+function send(to,amount){const a=cur();const fee=S.info.min_fee||0.01;
+ modal(`<h2 style="margin:0 0 4px">${tr('sendTitle')}</h2><div class="sub">${tr('balanceLbl')}: ${fmt(S.bal)} ${CUR}</div>
+ <label>${tr('recipientAddr')}</label><div style="display:flex;gap:8px"><input id="to" value="${to||''}" placeholder="kaz_..."><button class="ic" id="pst" style="flex:none;background:var(--card2)">${ICON.paste}</button><button class="ic" id="bk" style="flex:none;background:var(--card2)">${ICON.book}</button><button class="ic" id="sc" style="flex:none;background:var(--card2)">${ICON.scan}</button></div>
+ <label>${tr('amountLbl')}</label><input id="am" type="number" step="any" value="${amount||''}" placeholder="0.0">
+ <label>${tr('feeLbl')}</label><input id="fe" type="number" step="any" value="${fee}">
+ <div class="slider" id="sld"><div class="slider-fill" id="sldFill"></div><div class="slider-label" id="sldLbl">${tr('swipeToSend')}</div><div class="slider-handle" id="sldH"><svg viewBox="0 0 24 24" width="22" height="22" style="stroke:#fff;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div></div>`);
+ $('#sc').onclick=async()=>{const t=await scanQR();if(t){const q=parseQR(t);$('#to').value=q.address;if(q.amount)$('#am').value=q.amount}};
+ $('#pst').onclick=async()=>{try{let txt='';if(P.Clipboard){const r=await P.Clipboard.read();txt=r.value||''}else{txt=await navigator.clipboard.readText()}const q=parseQR(txt);if(q.address)$('#to').value=q.address}catch(e){toast(tr('copyFail'))}};
+ $('#bk').onclick=()=>{const curAm=$('#am').value;contactsScreen(addr=>{send(addr,curAm||undefined)})};
+ initSlider($('#sld'),$('#sldH'),$('#sldFill'),$('#sldLbl'),
+  ()=>{const r=$('#to').value.trim(),am=parseFloat($('#am').value);return !!r&&am>0},
+  async()=>{const r=$('#to').value.trim(),am=parseFloat($('#am').value),fe=parseFloat($('#fe').value);
+   closeModal();
+   closeModal();
+   const pin=await checkPin(tr('enterPin'),'',{cancel:true});
+   if(pin===null){send(r,am);return}
+   if(pin===undefined||pin==='__wiped__'){return}
+   if(pin!==S.pin){send(r,am);return}
+   modal(`<div class="center" style="min-height:40vh"><div class="logo">K</div><div class="sub">${tr('sending')}</div></div>`);
+   try{const d=await post('/tx',{sender:a.address,recipient:r,amount:am,fee:fe,seed_phrase:a.seed});
+    if(d.error||d.status==='error'){toast(String(d.error||d.message||'Error'));closeModal()}
+    else{closeModal();toast(tr('sentOk'));setTimeout(refresh,1500);
+     if(!S.contacts.find(c=>c.address===r))setTimeout(()=>saveContactScreen(r),450)}}
+   catch(e){toast(tr('noServer'));closeModal()}},
+  ()=>toast(tr('needAddrAmount')))}
+let _sliderCleanup=null;
+function initSlider(track,handle,fill,label,canProceed,onDone,onReject){
+ if(_sliderCleanup){_sliderCleanup();_sliderCleanup=null}
+ let dragging=false,startX=0,maxX=0,done=false;
+ const setX=x=>{x=Math.max(0,Math.min(maxX,x));handle.style.left=(3+x)+'px';fill.style.width=(x+57)+'px'};
+ const finish=()=>{
+  if(canProceed&&!canProceed()){setX(0);if(onReject)onReject();return}
+  done=true;track.classList.add('done');maxX=track.clientWidth-60;setX(maxX);label.textContent='';setTimeout(()=>onDone(),150)};
+ const down=e=>{if(done)return;dragging=true;maxX=track.clientWidth-60;startX=(e.touches?e.touches[0].clientX:e.clientX)-parseFloat(handle.style.left||3);handle.style.cursor='grabbing'};
+ const move=e=>{if(!dragging||done)return;const cx=(e.touches?e.touches[0].clientX:e.clientX);const x=cx-startX;setX(x);if(x>maxX*0.85)finish()};
+ const up=()=>{if(!dragging)return;dragging=false;handle.style.cursor='grab';if(!done)setX(0)};
+ handle.addEventListener('touchstart',down,{passive:true});handle.addEventListener('mousedown',down);
+ window.addEventListener('touchmove',move,{passive:true});window.addEventListener('mousemove',move);
+ window.addEventListener('touchend',up);window.addEventListener('mouseup',up);
+ _sliderCleanup=()=>{window.removeEventListener('touchmove',move);window.removeEventListener('mousemove',move);window.removeEventListener('touchend',up);window.removeEventListener('mouseup',up)}}
+function saveContactScreen(addr){
+ modal(`<div class="sheet-icon">👤</div><div class="sheet-title">${tr('saveContactTitle')}</div><div class="sheet-sub">${tr('saveContactSub')}</div>
+ <div class="addr-card">${addr}</div>
+ <div class="field"><label>${tr('contactName')}</label><input id="scn" placeholder="${tr('contactNamePh')}"></div>
+ <button class="btn" id="scgo">${tr('save')}</button><button class="btn sec" id="scsk">${tr('skip')}</button>`);
+ $('#scn').focus();
+ $('#scsk').onclick=closeModal;
+ $('#scgo').onclick=async()=>{const n=$('#scn').value.trim();if(!n)return toast(tr('fillBoth'));S.contacts.push({name:n,address:addr});await saveContacts();closeModal();home()}}
+function askConfirm(title,sub,confirmLabel,danger){return new Promise(res=>{
+ modal(`<div class="sheet-icon" style="background:${danger?'var(--bad)':'var(--acc)'}">${danger?'⚠️':'❓'}</div><div class="sheet-title">${title}</div>${sub?'<div class="sheet-sub">'+sub+'</div>':''}
+ <button class="btn" id="cfOk" style="${danger?'background:var(--bad)':''}">${confirmLabel||tr('proceed')}</button>
+ <button class="btn sec" id="cfNo">${tr('sendCancel')}</button>`);
+ $('#cfOk').onclick=()=>{closeModal();res(true)};
+ $('#cfNo').onclick=()=>{closeModal();res(false)}})}
+
+function settings(){S.view='settings';const sw=on=>`<div class="sw ${on?'on':''}"></div>`;
+ app(`<div class="wrap"><div class="top"><button class="ic" id="bk">←</button><b>${tr('settings')}</b><span style="width:42px"></span></div>
+ <h3>${tr('general')}</h3><div class="list">
+ <div class="srow" id="th"><span>${tr('darkTheme')}</span>${sw(S.set.theme==='dark')}</div>
+ <div class="srow" id="hb"><span>${tr('hideBalance')}</span>${sw(S.set.hideBal)}</div>
+ <div class="srow" id="lg2"><span>${tr('language')}</span><div class="lang"><button data-l="ru" class="${S.set.lang==='ru'?'on':''}">RU</button><button data-l="en" class="${S.set.lang==='en'?'on':''}">EN</button></div></div></div>
+ <h3>${tr('security')}</h3><div class="list">
+ <div class="srow" id="bio"><span>${tr('bioLogin')}</span>${sw(S.set.bio)}</div>
+ <div class="srow" id="pn"><span>${tr('changePin')}</span><span class="sub">›</span></div>
+ <div class="srow" id="sd"><span>${tr('showSeed')}</span><span class="sub">›</span></div>
+ <div class="srow" id="rn"><span>${tr('renameAddr')}</span><span class="sub">›</span></div></div>
+ <h3>${tr('contactsTitle')}</h3><div class="list"><div class="srow" id="cb"><span>${tr('contactsTitle')}</span><span class="sub">${S.contacts.length}</span></div></div>
+ <h3>${tr('links')}</h3><div class="list">
+ <div class="srow"><a href="${BASE}/wallet" target="_blank">${tr('webWallet')}</a></div>
+ <div class="srow"><a href="${BASE}/api" target="_blank">${tr('nodeApi')}</a></div></div>
+ <h3>${tr('account')}</h3><div class="list"><div class="srow" id="lo"><span class="out">${tr('exitWallet')}</span></div><div class="srow" id="lgt"><span class="out">${tr('deleteAll')}</span></div></div>
+ <p class="sub" style="text-align:center;margin-top:24px">KazWallet 1.2 · ${S.info.height||'—'}</p></div>`);
+ $('#bk').onclick=home;
+ $('#th').onclick=async()=>{S.set.theme=S.set.theme==='dark'?'light':'dark';setTheme(S.set.theme);await saveSet();settings()};
+ $('#hb').onclick=async()=>{S.set.hideBal=!S.set.hideBal;await saveSet();settings()};
+ document.querySelectorAll('.lang button').forEach(b=>b.onclick=async()=>{S.set.lang=b.dataset.l;await saveSet();settings()});
+ $('#cb').onclick=()=>contactsScreen();
+ $('#bio').onclick=async()=>{
+  if(S.set.bio){S.set.bio=false;await bioDelete();await saveSet();return settings()}
+  if(!(await bioAvailable())){toast(tr('bioUnavailable'));return}
+  try{await NB().verifyIdentity({reason:'KazWallet',title:'KazWallet',useFallback:false});await bioSave(S.pin);S.set.bio=true;await saveSet();toast(tr('bioOn'))}
+  catch(e){toast(tr('bioFail'))}
+  settings()};
+ $('#pn').onclick=async()=>{const old=await checkPin(tr('enterPin'),'',{cancel:true});if(old===null||old===undefined||old==='__wiped__')return settings();
+  S.pin=await newPin();await saveVault();if(S.set.bio){try{await bioSave(S.pin)}catch(e){}}toast(tr('pinChanged'));settings()};
+ $('#sd').onclick=async()=>{const p=await checkPin(tr('enterPin'),'',{cancel:true});if(p===null||p===undefined||p==='__wiped__')return settings();
+  cur().backedUp=true;await saveVault();settings();modal(`<h3 style="margin-top:0">${tr('showSeed')}</h3><div class="list" style="padding:16px;line-height:1.6">${cur().seed}</div><button class="btn sec" id="c">${tr('copyAddr')}</button>`);$('#c').onclick=()=>copy(cur().seed)};
+ $('#rn').onclick=()=>{modal(`<label>${tr('name')}</label><input id="nm" value="${cur().name}"><button class="btn" id="s">${tr('save')}</button>`);$('#s').onclick=async()=>{cur().name=$('#nm').value||cur().name;await saveVault();closeModal();settings()}};
+ $('#lo').onclick=async()=>{const a=cur();
+  const p=await checkPin(tr('enterPin'),'',{cancel:true});if(p===null||p===undefined||p==='__wiped__')return settings();
+  if(!(await askConfirm(tr('exitWallet'),tr('exitWalletConfirm',{name:a.name}).replace(/\n/g,'<br>'),tr('exitWallet'),true)))return settings();
+  S.accounts.splice(S.cur,1);S.cur=0;S.bal=null;S.hist=[];S.show=30;S.tab='ops';
+  if(S.accounts.length){await saveVault();toast(tr('loggedOut'));home();refresh()}
+  else{await store.del('vault');await bioDelete();S.set.bio=false;await saveSet();S.pin=null;clearInterval(S.timer);onboarding()}};
+ $('#lgt').onclick=async()=>{const p=await checkPin(tr('enterPin'),'',{cancel:true});if(p===null||p===undefined||p==='__wiped__')return settings();
+  if(!(await askConfirm(tr('deleteAll'),tr('deleteAllConfirm'),tr('deleteAll'),true)))return settings();
+  await store.del('vault');await bioDelete();S.set.bio=false;await saveSet();S.pin=null;S.accounts=[];clearInterval(S.timer);onboarding()}}
+
+/* pull-to-refresh */
+(function(){let y0=null,pulled=false;
+document.addEventListener('touchstart',e=>{y0=(S.view==='home'&&window.scrollY<=0&&!$('#modal'))?e.touches[0].clientY:null},{passive:true});
+document.addEventListener('touchmove',e=>{if(y0==null)return;const dy=e.touches[0].clientY-y0;const el=$('#pull');
+ if(dy>20){el.textContent=dy>70?tr('releaseRefresh'):tr('pullRefresh');el.classList.add('show');pulled=dy>70}},{passive:true});
+document.addEventListener('touchend',()=>{if(pulled){$('#pull').classList.remove('show');refresh().then(()=>toast(tr('refreshed')))}else{$('#pull').classList.remove('show')}y0=null;pulled=false});
+})();
+
+if(P.App){
+ P.App.addListener('backButton',()=>{if($('#modal'))closeModal();else if(S.view==='settings')home();else P.App.minimizeApp&&P.App.minimizeApp()});
+ P.App.addListener('appStateChange',s=>{if(!s.isActive)S.left=Date.now();else if(S.pin&&Date.now()-(S.left||0)>30000){S.pin=null;unlock()}})}
+/* ---------- push-уведомления ---------- */
+const NOTIFIER='http://192.168.1.50:4000';
+async function setupPush(){
+ const PN=P.PushNotifications;if(!PN)return;
+ try{
+  const perm=await PN.requestPermissions();
+  if(perm.receive!=='granted')return;
+  await PN.register();
+  PN.addListener('registration',async t=>{
+   S.pushToken=t.value;await store.set('pushToken',t.value);
+   registerPushForAll();
+  });
+  PN.addListener('registrationError',e=>{});
+  PN.addListener('pushNotificationReceived',()=>{refresh()});
+  PN.addListener('pushNotificationActionPerformed',()=>{refresh()});
+ }catch(e){}}
+async function registerPushForAll(){ /* notifier отключён временно */ }
+
+
+init();
+</script></body></html>
