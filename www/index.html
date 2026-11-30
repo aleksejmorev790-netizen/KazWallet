@@ -68,17 +68,33 @@ h3{margin:18px 4px 8px;font-size:13px;color:var(--sub);text-transform:uppercase;
 .field{background:var(--card2);border-radius:14px;padding:10px 14px;margin-bottom:14px}
 .field label{margin:0 0 2px;font-size:12px;color:var(--sub)}
 .field input{background:transparent;padding:4px 0;font-size:16px}
+.ticon{position:relative;width:40px;height:40px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-weight:700;font-size:16px;flex:none;overflow:hidden}
+.ticon img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ticon.big{width:64px;height:64px;font-size:24px;margin:0 auto}
+.tleft{display:flex;align-items:center;gap:12px;min-width:0}
+.tmeta{min-width:0}
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+.asset{display:flex;align-items:center;gap:12px;width:100%;background:var(--card2);border-radius:14px;padding:10px 14px}
+.asset .tmeta{flex:1}
 </style></head><body>
 <div id="pull"></div>
 <div id="app"></div><div id="toast"></div>
 <script src="qrcode.js"></script>
+<script src="ethers.min.js"></script>
 <script>
 const BASE='https://kazcoin.duckdns.org:5000';
+const POLY_RPC='https://polygon-rpc.com';
+const POLY_CHAIN_ID=137;
+const POLY_EXPLORER_API='https://api.polygonscan.com/api';
+const POLY_NAME='Polygon Mainnet';
+const POLY_SYMBOL='POL';
+const WKAZ_CONTRACT='0x0AEf136f9b3096e79ec60b76cd4D26E71c79Dbb7';
+const WKAZ_ABI=["function bridgeToKaz(uint256 amount,string kazAddress)","function balanceOf(address) view returns (uint256)"];
 const CUR='KAZ';
 const P=(window.Capacitor&&window.Capacitor.Plugins)||{};
 const NB=()=>P.NativeBiometric;
 const $=s=>document.querySelector(s);
-const S={accounts:[],cur:0,pin:null,bal:null,hist:[],info:{},contacts:[],set:{theme:'dark',notif:true,bio:false,lang:'ru',hideBal:false},view:'home',timer:null,show:30,tab:'ops'};
+const S={accounts:[],cur:0,pin:null,bal:null,hist:[],info:{},contacts:[],set:{theme:'dark',notif:true,bio:false,lang:'ru',hideBal:false,currency:'USD'},view:'home',timer:null,show:30,tab:'ops',tokens:[],hidden:[],custom:[],pending:[],showAll:false,polyT:0,polyH:0,polyAddr:'',polPrice:0,polPriceT:0};
 
 const I18N={
  ru:{createWallet:'Создать новый кошелёк',haveSeed:'У меня есть сид-фраза',walletTitle:'KazWallet',walletTag:'Кошелёк KazCoin',
@@ -92,7 +108,7 @@ const I18N={
   sendTitle:'Отправить',balanceLbl:'Баланс',recipientAddr:'Адрес получателя',amountLbl:'Сумма',feeLbl:'Комиссия',needAddrAmount:'Укажите адрес и сумму',sendConfirm:'Отправить {amount} '+CUR+'\nна {addr}\nКомиссия: {fee}',sentOk:'Отправлено',noServer:'Нет связи с сервером',
   saveContactQ:'Сохранить этот адрес в адресную книгу?',yes:'Да',no:'Нет',
   settings:'Настройки',general:'Основное',darkTheme:'Тёмная тема',notifTx:'Уведомления о переводах',security:'Безопасность',bioLogin:'Вход по отпечатку',bioUnavailable:'На телефоне не настроен отпечаток',bioOn:'Отпечаток включён',bioFail:'Не удалось включить отпечаток',changePin:'Сменить PIN',pinChanged:'PIN изменён',showSeed:'Показать сид-фразу',renameAddr:'Переименовать адрес',name:'Название',save:'Сохранить',
-  contactsTitle:'Адресная книга',links:'Ссылки',webWallet:'Веб-кошелёк',nodeApi:'API ноды',account:'Аккаунт',exitWallet:'Выйти с этого кошелька',deleteAll:'Удалить все кошельки с устройства',
+  contactsTitle:'Адресная книга',links:'Ссылки',webWallet:'Веб-кошелёк',nodeApi:'API ноды',exchange:'Биржа',account:'Аккаунт',exitWallet:'Выйти с этого кошелька',deleteAll:'Удалить все кошельки с устройства',
   exitWalletConfirm:'Выйти с кошелька «{name}»?\nОн будет удалён с этого устройства. Без сид-фразы вернуть доступ будет невозможно.',loggedOut:'Вы вышли с кошелька',deleteAllConfirm:'Будут удалены ВСЕ кошельки с устройства. Без сид-фраз вернуть их будет невозможно. Продолжить?',
   addressesTitle:'Адреса',addAddress:'Добавить адрес',createNew:'Создать новый',importBtn:'Импортировать',
   language:'Язык',noServerAddr:'Не удалось получить адрес',noSeedFromServer:'Сервер не вернул сид-фразу',
@@ -100,7 +116,7 @@ const I18N={
   txDetails:'Детали транзакции',type:'Тип',amount:'Сумма',fee:'Комиссия',addrOther:'Адрес',status:'Статус',date:'Дата',confirmed:'Подтверждено',
   notifReceivedTitle:'Получено {amount} '+CUR,notifReceivedBody:'От {from}',notifConfirmedTitle:'Перевод подтверждён',notifConfirmedBody:'{amount} '+CUR+' зачислено в блок',
   pullRefresh:'Потяните для обновления',releaseRefresh:'Отпустите для обновления',refreshed:'Обновлено',
-  lock:'Заблокировать',paste:'Вставить',confirmSend:'Подтвердите перевод',sendTo:'Получателю',sendAmount:'Сумма',sendFee:'Комиссия',sendTotal:'Итого',sendCancel:'Отмена',swipeToSend:'Проведите для отправки',sending:'Отправка...',saveContactTitle:'Сохранить контакт?',saveContactSub:'Вы отправили перевод на новый адрес',contactNamePh:'Например: Мама, Обменник',skip:'Пропустить',confirmTitle:'Подтвердите действие',proceed:'Продолжить',hideBalance:'Скрывать баланс',walletWiped:'Неверный PIN введён 3 раза. Кошелёк удалён с устройства.'},
+  lock:'Заблокировать',paste:'Вставить',confirmSend:'Подтвердите перевод',sendTo:'Получателю',sendAmount:'Сумма',sendFee:'Комиссия',sendTotal:'Итого',sendCancel:'Отмена',swipeToSend:'Проведите для отправки',sending:'Отправка...',saveContactTitle:'Сохранить контакт?',saveContactSub:'Вы отправили перевод на новый адрес',contactNamePh:'Например: Мама, Обменник',skip:'Пропустить',confirmTitle:'Подтвердите действие',proceed:'Продолжить',hideBalance:'Скрывать баланс',bridgeTitle:'Мост KAZ ⇄ wKAZ',bridgeSub:'1 KAZ = 1 wKAZ (Polygon)',bridgeTab1:'KAZ → wKAZ',bridgeTab2:'wKAZ → KAZ',bridgeUser:'Логин биржи',bridgePass:'Пароль биржи',bridgeToAddr:'Polygon-адрес для получения wKAZ',bridgeAmt:'Сумма KAZ (списывается с баланса биржи)',bridgeGo1:'Конвертировать в wKAZ',bridgeNote1:'KAZ должны быть на балансе биржи (пополнение на странице биржи).',bridgeWkazBal:'Баланс wKAZ',bridgeAmt2:'Сумма wKAZ',bridgeKazAddr:'Адрес получателя KAZ (kaz_…)',bridgeGo2:'Сжечь wKAZ и получить KAZ',bridgeNote2:'Сначала отправляется транзакция в Polygon, затем после подтверждений KAZ придут на указанный адрес. Проверьте адрес внимательно — операция необратима.',bridgeNeedPoly:'Сначала добавьте Polygon-кошелёк',bridgeSending:'Отправка...',walletWiped:'Неверный PIN введён 3 раза. Кошелёк удалён с устройства.',tokens:'Токены',noTokens:'Нет токенов',addToken:'Добавить токен',tokenContract:'Адрес контракта (0x…)',tokenAdded:'Токен добавлен',tokenNotFound:'Не удалось прочитать контракт токена',invalidContract:'Неверный адрес контракта',hideToken:'Скрыть токен',showToken:'Показать токен',showAllTokens:'Показать все токены',hideJunk:'Скрыть подозрительные',junkWarn:'Похоже на мошеннические токены из рассылок. Не переходите по ссылкам из их названий.',explorer:'Открыть в обозревателе',networkFee:'Комиссия сети',maxBtn:'МАКС',asset:'Актив',chooseAsset:'Выберите актив',needPol:'Недостаточно POL для оплаты газа',txHash:'Хэш транзакции',sentTitle:'Транзакция отправлена',done:'Готово',portfolio:'Портфель',currency:'Валюта',feeErr:'не удалось оценить',invalidAddr:'Неверный адрес получателя',notEnough:'Недостаточно средств'},
  en:{createWallet:'Create new wallet',haveSeed:'I have a seed phrase',walletTitle:'KazWallet',walletTag:'KazCoin wallet',
   writeSeed:'Write down your seed phrase',seedWarn:'This is the only way to recover your wallet. Never show it to anyone.',iSaved:"I've saved it",
   importTitle:'Import',seedLabel:'Seed phrase',continueBtn:'Continue',back:'Back',
@@ -112,7 +128,7 @@ const I18N={
   sendTitle:'Send',balanceLbl:'Balance',recipientAddr:"Recipient's address",amountLbl:'Amount',feeLbl:'Fee',needAddrAmount:'Enter address and amount',sendConfirm:'Send {amount} '+CUR+'\nto {addr}\nFee: {fee}',sentOk:'Sent',noServer:'No connection to server',
   saveContactQ:'Save this address to your contacts?',yes:'Yes',no:'No',
   settings:'Settings',general:'General',darkTheme:'Dark theme',notifTx:'Transaction notifications',security:'Security',bioLogin:'Fingerprint login',bioUnavailable:'Fingerprint is not set up on this phone',bioOn:'Fingerprint enabled',bioFail:'Could not enable fingerprint',changePin:'Change PIN',pinChanged:'PIN changed',showSeed:'Show seed phrase',renameAddr:'Rename address',name:'Name',save:'Save',
-  contactsTitle:'Address book',links:'Links',webWallet:'Web wallet',nodeApi:'Node API',account:'Account',exitWallet:'Log out of this wallet',deleteAll:'Delete all wallets from device',
+  contactsTitle:'Address book',links:'Links',webWallet:'Web wallet',nodeApi:'Node API',exchange:'Exchange',account:'Account',exitWallet:'Log out of this wallet',deleteAll:'Delete all wallets from device',
   exitWalletConfirm:'Log out of wallet "{name}"?\nIt will be removed from this device. Without the seed phrase you will not be able to recover it.',loggedOut:'Logged out of wallet',deleteAllConfirm:'ALL wallets will be removed from this device. Without seed phrases you will not be able to recover them. Continue?',
   addressesTitle:'Addresses',addAddress:'Add address',createNew:'Create new',importBtn:'Import',
   language:'Language',noServerAddr:'Could not get address',noSeedFromServer:'Server did not return a seed phrase',
@@ -120,7 +136,7 @@ const I18N={
   txDetails:'Transaction details',type:'Type',amount:'Amount',fee:'Fee',addrOther:'Address',status:'Status',date:'Date',confirmed:'Confirmed',
   notifReceivedTitle:'Received {amount} '+CUR,notifReceivedBody:'From {from}',notifConfirmedTitle:'Transfer confirmed',notifConfirmedBody:'{amount} '+CUR+' confirmed in a block',
   pullRefresh:'Pull to refresh',releaseRefresh:'Release to refresh',refreshed:'Updated',
-  lock:'Lock',paste:'Paste',confirmSend:'Confirm transfer',sendTo:'To',sendAmount:'Amount',sendFee:'Fee',sendTotal:'Total',sendCancel:'Cancel',swipeToSend:'Swipe to send',sending:'Sending...',saveContactTitle:'Save this contact?',saveContactSub:'You sent a transfer to a new address',contactNamePh:'e.g. Mom, Exchange',skip:'Skip',confirmTitle:'Confirm action',proceed:'Proceed',hideBalance:'Hide balance',walletWiped:'Wrong PIN entered 3 times. Wallet removed from this device.'}
+  lock:'Lock',paste:'Paste',confirmSend:'Confirm transfer',sendTo:'To',sendAmount:'Amount',sendFee:'Fee',sendTotal:'Total',sendCancel:'Cancel',swipeToSend:'Swipe to send',sending:'Sending...',saveContactTitle:'Save this contact?',saveContactSub:'You sent a transfer to a new address',contactNamePh:'e.g. Mom, Exchange',skip:'Skip',confirmTitle:'Confirm action',proceed:'Proceed',hideBalance:'Hide balance',bridgeTitle:'KAZ ⇄ wKAZ Bridge',bridgeSub:'1 KAZ = 1 wKAZ (Polygon)',bridgeTab1:'KAZ → wKAZ',bridgeTab2:'wKAZ → KAZ',bridgeUser:'Exchange Username',bridgePass:'Exchange Password',bridgeToAddr:'Polygon Address to Receive wKAZ',bridgeAmt:'KAZ Amount (deducted from exchange balance)',bridgeGo1:'Convert to wKAZ',bridgeNote1:'KAZ must be on your exchange balance (deposit on the exchange page).',bridgeWkazBal:'wKAZ Balance',bridgeAmt2:'wKAZ Amount',bridgeKazAddr:'Recipient KAZ Address (kaz_…)',bridgeGo2:'Burn wKAZ and Receive KAZ',bridgeNote2:'First a Polygon transaction is sent, then after confirmations KAZ arrives at the address. Check it carefully — irreversible.',bridgeNeedPoly:'Add a Polygon wallet first',bridgeSending:'Sending...',walletWiped:'Wrong PIN entered 3 times. Wallet removed from this device.',tokens:'Tokens',noTokens:'No tokens',addToken:'Add token',tokenContract:'Contract address (0x…)',tokenAdded:'Token added',tokenNotFound:'Could not read the token contract',invalidContract:'Invalid contract address',hideToken:'Hide token',showToken:'Unhide token',showAllTokens:'Show all tokens',hideJunk:'Hide suspicious',junkWarn:'These look like scam airdrop tokens. Never follow links from their names.',explorer:'Open in explorer',networkFee:'Network fee',maxBtn:'MAX',asset:'Asset',chooseAsset:'Choose asset',needPol:'Not enough POL for gas',txHash:'Transaction hash',sentTitle:'Transaction sent',done:'Done',portfolio:'Portfolio',currency:'Currency',feeErr:'estimation failed',invalidAddr:'Invalid recipient address',notEnough:'Insufficient balance'}
 };
 function tr(key,vars){let s=(I18N[S.set.lang]||I18N.ru)[key]||key;if(vars)Object.keys(vars).forEach(k=>s=s.split('{'+k+'}').join(vars[k]));return s}
 
@@ -144,8 +160,9 @@ const saveContacts=()=>store.set('contacts',JSON.stringify(S.contacts));
 const app=h=>{$('#app').innerHTML=h};
 const cur=()=>S.accounts[S.cur];
 const short=a=>a&&a.length>14?a.slice(0,8)+'…'+a.slice(-5):(a||'');
-const fmt=n=>isFinite(n)?String(+Number(n).toFixed(4)).replace(/\B(?=(\d{3})+(?!\d))/g,' '):'—';
+const fmt=n=>{if(!isFinite(n))return'—';const parts=String(+Number(n).toFixed(4)).split('.');parts[0]=parts[0].replace(/\B(?=(\d{3})+(?!\d))/g,' ');return parts.join('.')};
 const fmtH=n=>S.set.hideBal?'\u2022\u2022\u2022':fmt(n);
+const curSym=()=>cur()&&cur().chain==='polygon'?POLY_SYMBOL:CUR;
 function nameFor(addr){const c=S.contacts.find(x=>x.address===addr);return c?c.name:short(addr)}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;setTimeout(()=>e.style.opacity=0,2200)}
 function modal(h){closeModal();const m=document.createElement('div');m.id='modal';m.innerHTML='<div class="sheet">'+h+'</div>';m.onclick=e=>{if(e.target===m)closeModal()};document.body.appendChild(m)}
@@ -184,6 +201,8 @@ async function checkPin(title,sub,opts){opts=opts||{};
 async function init(){
  try{Object.assign(S.set,JSON.parse(await store.get('settings')||'{}'))}catch(e){}
  try{S.contacts=JSON.parse(await store.get('contacts')||'[]')}catch(e){S.contacts=[]}
+ try{S.hidden=JSON.parse(await store.get('polyHidden')||'[]')}catch(e){S.hidden=[]}
+ try{S.custom=JSON.parse(await store.get('polyCustom')||'[]')}catch(e){S.custom=[]}
  setTheme(S.set.theme);
  const v=await store.get('vault');
  if(!v)return onboarding();
@@ -208,7 +227,25 @@ function onboarding(){app(`<div class="center"><div class="logo">K</div><h1 styl
  <button class="btn" id="o1" style="max-width:340px">${tr('createWallet')}</button>
  <button class="btn sec" id="o2" style="max-width:340px">${tr('haveSeed')}</button></div>`);
  $('#o1').onclick=()=>addAccount('create');$('#o2').onclick=()=>addAccount('import')}
-async function addAccount(mode){
+async function addAccount(mode,chain){
+ chain=chain||'kaz';
+ if(chain==='polygon'){
+  let seed='',address='',backedUp=mode==='import';
+  try{
+   if(mode==='create'){
+    const w=ethers.Wallet.createRandom();seed=w.mnemonic.phrase;address=w.address;
+    await new Promise(r=>{app(`<div class="wrap"><h2>${tr('writeSeed')}</h2><div class="sub">${tr('seedWarn')}</div><div class="list" style="padding:16px;margin:16px 0;font-size:17px;line-height:1.6">${seed}</div><button class="btn sec" id="cp">${tr('copyAddr')}</button><button class="btn" id="ok">${tr('iSaved')}</button></div>`);$('#cp').onclick=()=>copy(seed);$('#ok').onclick=()=>{backedUp=true;r()}})
+   }else{
+    seed=await new Promise(r=>{app(`<div class="wrap"><h2>${tr('importTitle')}</h2><label>${tr('seedLabel')}</label><textarea id="sd" rows="4"></textarea><button class="btn" id="go">${tr('continueBtn')}</button><button class="btn sec" id="bk">${tr('back')}</button></div>`);$('#go').onclick=()=>r($('#sd').value.trim());$('#bk').onclick=()=>r('')});
+    if(!seed)return S.pin?home():onboarding();
+    try{const w=ethers.Wallet.fromPhrase(seed.trim());address=w.address}catch(e){toast('Invalid Polygon seed phrase');return S.pin?home():onboarding()}
+   }
+  }catch(e){toast(tr('noServer'));return S.pin?home():onboarding()}
+  if(!S.pin)S.pin=await newPin();
+  S.accounts.push({name:'Polygon '+(S.accounts.filter(x=>x.chain==='polygon').length+1),address,seed,backedUp,chain:'polygon'});
+  S.cur=S.accounts.length-1;
+  await saveVault();S.bal=null;S.hist=[];S.tokens=[];S.tab='tokens';S.show=30;home();refresh();startTimer();
+  return}
  let seed='',address='',backedUp=mode==='import';
  try{
   if(mode==='create'){const d=await api('/create_wallet');seed=d.seed_phrase||d.seed||d.mnemonic||'';address=d.address||'';
@@ -219,11 +256,22 @@ async function addAccount(mode){
   if(!address){toast(tr('noServerAddr'));return S.pin?home():onboarding()}
  }catch(e){toast(tr('noServer'));return S.pin?home():onboarding()}
  if(!S.pin)S.pin=await newPin();
- S.accounts.push({name:'Wallet '+(S.accounts.length+1),address,seed,backedUp});S.cur=S.accounts.length-1;
+ S.accounts.push({name:'Wallet '+(S.accounts.filter(x=>x.chain!=='polygon').length+1),address,seed,backedUp,chain:'kaz'});S.cur=S.accounts.length-1;
  await saveVault();S.bal=null;S.hist=[];S.tab='ops';S.show=30;home();refresh();startTimer();registerPushForAll()}
 
 function mapTx(t){return{kind:t.kind,mining:!!t.is_mining,other:t.other||'',amount:Math.abs(Number(t.amount)),fee:Number(t.fee||0),block:t.block,ts:t.timestamp||0,status:t.status||'',id:[t.kind,t.other,t.amount,t.timestamp].join('|')}}
-async function refresh(){const a=cur()&&cur().address;if(!a)return;
+const POLY_RPC_FALLBACKS=[POLY_RPC,'https://polygon.drpc.org','https://polygon-bor-rpc.publicnode.com','https://1rpc.io/matic'];
+async function polyBalance(address){
+ for(const rpc of POLY_RPC_FALLBACKS){
+  try{const r=await fetch(rpc,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_getBalance',params:[address,'latest']})});
+   const j=await r.json();if(j.result)return Number(ethers.formatEther(j.result))}catch(e){}}
+ return null}
+async function refresh(){const acc=cur();if(!acc)return;
+ if(acc.chain==='polygon'){
+  await refreshPoly(acc);
+  if(S.view==='home'&&!$('#modal'))home();
+  return}
+ const a=acc.address;if(!a)return;
  try{const[b,h,i]=await Promise.all([api('/balance/'+a),api('/history/'+a+'?limit=100'),api('/api')]);
   S.bal=Number(b.balance);
   S.hist=[...(h.history||[]),...(h.mining_history||[])].map(mapTx).sort((x,y)=>y.ts-x.ts);
@@ -236,12 +284,12 @@ async function detectNew(a){const k='seen3:'+a;const raw=await store.get(k);let 
  }
  await store.set(k,JSON.stringify(S.hist.map(t=>({id:t.id,status:t.status}))))}
 
-function home(){S.view='home';const a=cur();
+function home(){S.view='home';const a=cur();if(a&&a.chain==='polygon')return homePoly();
  const all=S.hist.filter(t=>S.tab==='mine'?t.mining:!t.mining);
  const rows=all.slice(0,S.show);
  const needSeed=!a.backedUp;
- app(`<div class="wrap"><div class="top"><button class="ic" id="scan">${ICON.scan}</button><button class="chip" id="chip">${a.name} · ${short(a.address)} ▾</button><button class="ic" id="gear">${ICON.gear}</button></div>
- <div class="bal"><div class="big" id="balTap" style="cursor:pointer">${S.set.hideBal?'\u2022 \u2022 \u2022 \u2022 \u2022':fmt(S.bal)} <span style="font-size:20px;color:var(--sub)">${CUR}</span></div></div>
+ app(`<div class="wrap"><div class="top"><button class="ic" id="scan">${ICON.scan}</button><button class="chip" id="chip">${a.chain==='polygon'?'\ud83d\udfe3 ':''}${a.name} · ${short(a.address)} ▾</button><button class="ic" id="gear">${ICON.gear}</button></div>
+ <div class="bal"><div class="big" id="balTap" style="cursor:pointer">${S.set.hideBal?'\u2022 \u2022 \u2022 \u2022 \u2022':fmt(S.bal)} <span style="font-size:20px;color:var(--sub)">${curSym()}</span></div></div>
  ${needSeed?`<div class="banner"><span>🔑 ${tr('seedBannerText')}</span><a id="showSeedBanner">${tr('seedBannerLink')}</a></div>`:''}
  <div class="actions"><button id="rcv"><b>↓</b>${tr('receiveBtn')}</button><button id="snd"><b>↑</b>${tr('sendBtn')}</button></div>
  <div class="tabs"><button id="t1" class="${S.tab==='ops'?'on':''}">${tr('ops')}</button><button id="t2" class="${S.tab==='mine'?'on':''}">${tr('mining')}</button></div>
@@ -250,7 +298,7 @@ function home(){S.view='home';const a=cur();
   const info=t.mining?(t.status==='pending'?tr('pending'):(t.block?tr('block')+' '+t.block:'')):nameFor(t.other)+(t.status==='pending'?' · '+tr('pending'):'');
   return`<div class="row" data-idx="${idx}"><div><div>${title}</div><div class="sub">${info}${info?' · ':''}${d}</div></div><div class="${inn?'in':'out'}">${inn?'+':'−'}${fmtH(t.amount)}</div></div>`}).join(''):`<div class="row sub" style="justify-content:center;cursor:default">${S.tab==='mine'?tr('noMining'):tr('noOps')}</div>`}</div>
  ${all.length>S.show?'<button class="btn sec" id="more">···</button>':''}</div>`);
- $('#scan').onclick=quickScan;$('#gear').onclick=settings;$('#chip').onclick=accountsModal;$('#rcv').onclick=receive;$('#snd').onclick=()=>send();$('#balTap').onclick=async()=>{S.set.hideBal=!S.set.hideBal;await saveSet();home()};
+ $('#scan').onclick=quickScan;$('#gear').onclick=settings;$('#chip').onclick=accountsModal;$('#rcv').onclick=()=>{a.chain==='polygon'?receivePoly():receive()};$('#snd').onclick=()=>{a.chain==='polygon'?toast('Отправка Polygon — в разработке'):send()};$('#balTap').onclick=async()=>{S.set.hideBal=!S.set.hideBal;await saveSet();home()};
  $('#t1').onclick=()=>{S.tab='ops';S.show=30;home()};$('#t2').onclick=()=>{S.tab='mine';S.show=30;home()};
  const sb=$('#showSeedBanner');if(sb)sb.onclick=()=>confirmSeed();
  const m=$('#more');if(m)m.onclick=()=>{S.show+=30;home()};
@@ -258,11 +306,21 @@ function home(){S.view='home';const a=cur();
 async function confirmSeed(){const p=await checkPin(tr('enterPin'),'',{cancel:true});if(p===null||p===undefined||p==='__wiped__')return;
  modal(`<h3 style="margin-top:0">${tr('showSeed')}</h3><div class="list" style="padding:16px;line-height:1.6">${cur().seed}</div><button class="btn sec" id="c">${tr('copyAddr')}</button><button class="btn" id="ok">${tr('iSaved')}</button>`);
  $('#c').onclick=()=>copy(cur().seed);$('#ok').onclick=async()=>{cur().backedUp=true;await saveVault();closeModal();home()}}
-async function quickScan(){const t=await scanQR();if(!t)return;const q=parseQR(t);send(q.address,q.amount)}
-function accountsModal(){modal(`<h3 style="margin-top:0">${tr('addressesTitle')}</h3><div class="list">${S.accounts.map((x,i)=>`<div class="srow" data-i="${i}"><div><div>${x.name}${i===S.cur?' ✓':''}</div><div class="sub">${short(x.address)}</div></div></div>`).join('')}</div><button class="btn" id="add">${tr('addAddress')}</button>`);
- document.querySelectorAll('.srow[data-i]').forEach(r=>r.onclick=async()=>{S.cur=+r.dataset.i;S.bal=null;S.hist=[];S.show=30;S.tab='ops';await saveVault();closeModal();home();refresh()});
- $('#add').onclick=()=>{closeModal();modal(`<button class="btn" id="n1" style="margin:0">${tr('createNew')}</button><button class="btn sec" id="n2">${tr('importBtn')}</button>`);$('#n1').onclick=()=>{closeModal();addAccount('create')};$('#n2').onclick=()=>{closeModal();addAccount('import')}}}
+async function quickScan(){const t=await scanQR();if(!t)return;const q=parseQR(t);if(cur()&&cur().chain==='polygon')return sendPoly('',q.address,q.amount);send(q.address,q.amount)}
+function accountsModal(){modal(`<h3 style="margin-top:0">${tr('addressesTitle')}</h3><div class="list">${S.accounts.map((x,i)=>`<div class="srow" data-i="${i}"><div><div>${x.chain==='polygon'?'\ud83d\udfe3 ':''}${x.name}${i===S.cur?' ✓':''}</div><div class="sub">${(x.chain==='polygon'?'Polygon · ':'KazCoin · ')+short(x.address)}</div></div></div>`).join('')}</div><button class="btn" id="add">${tr('addAddress')}</button>`);
+ document.querySelectorAll('.srow[data-i]').forEach(r=>r.onclick=async()=>{S.cur=+r.dataset.i;S.bal=null;S.hist=[];S.tokens=[];S.show=30;S.tab=(cur().chain==='polygon'?'tokens':'ops');await saveVault();closeModal();home();refresh()});
+ $('#add').onclick=()=>{closeModal();
+  modal(`<div class="sheet-icon">\ud83c\udf10</div><div class="sheet-title">Choose network</div><button class="btn" id="chKaz" style="margin:0">KazCoin</button><button class="btn sec" id="chPoly">Polygon</button>`);
+  const pickMode=(chain)=>{closeModal();modal(`<button class="btn" id="n1" style="margin:0">${tr('createNew')}</button><button class="btn sec" id="n2">${tr('importBtn')}</button>`);$('#n1').onclick=()=>{closeModal();addAccount('create',chain)};$('#n2').onclick=()=>{closeModal();addAccount('import',chain)}};
+  $('#chKaz').onclick=()=>pickMode('kaz');
+  $('#chPoly').onclick=()=>pickMode('polygon')}}
 
+function receivePoly(){const a=cur().address;
+ modal(`<div style="text-align:center"><h2 style="margin:0">Receive ${POLY_SYMBOL}</h2><div class="qr"><canvas id="qc"></canvas></div><div class="addr">${a}</div>
+ <button class="btn" id="cp">${tr('copyAddr')}</button><button class="btn sec" id="sh">${tr('share')}</button></div>`);
+ if(window.QRCode)QRCode.toCanvas($('#qc'),a,{width:230,margin:0,color:{dark:'#000000',light:'#ffffff'}});
+ $('#cp').onclick=()=>copy(a);
+ $('#sh').onclick=async()=>{try{await P.Share.share({text:a})}catch(e){}}}
 function receive(){const a=cur().address;
  modal(`<div style="text-align:center"><h2 style="margin:0">${tr('getKaz')}</h2><div class="qr"><canvas id="qc"></canvas></div><div class="addr">${a}</div>
  <input id="ra" type="number" step="any" placeholder="${tr('amountOpt')}"><button class="btn" id="cp">${tr('copyAddr')}</button><button class="btn sec" id="sh">${tr('share')}</button></div>`);
@@ -286,8 +344,13 @@ function txDetails(t){if(!t)return;const inn=t.kind==='in';
  const cpo=$('#cpo');if(cpo)cpo.onclick=()=>copy(t.other);
  const svc=$('#svc');if(svc)svc.onclick=()=>{closeModal();addContactFlow(t.other)}}
 
-function addContactFlow(addr){modal(`<h3 style="margin-top:0">${tr('addContact')}</h3><label>${tr('contactName')}</label><input id="cn"><label>${tr('contactAddr')}</label><input id="ca" value="${addr||''}"><button class="btn" id="go">${tr('add')}</button>`);
- $('#go').onclick=async()=>{const n=$('#cn').value.trim(),a=$('#ca').value.trim();if(!n||!a)return toast(tr('fillBoth'));S.contacts.push({name:n,address:a});await saveContacts();closeModal();toast(tr('copied')==='Скопировано'?'Сохранено':'Saved')}}
+function addContactFlow(addr){
+ modal(`<div class="sheet-icon">👤</div><div class="sheet-title">${tr('addContact')}</div>
+ <div class="field"><label>${tr('contactName')}</label><input id="cn" autofocus></div>
+ <div class="field"><label>${tr('contactAddr')}</label><input id="ca" value="${addr||''}"></div>
+ <button class="btn" id="go">${tr('add')}</button>`);
+ $('#cn').focus();
+ $('#go').onclick=async()=>{const n=$('#cn').value.trim(),a=$('#ca').value.trim();if(!n||!a)return toast(tr('fillBoth'));S.contacts.push({name:n,address:a});await saveContacts();closeModal();home()}}
 function contactsScreen(pick){const render=()=>{
  modal(`<h3 style="margin-top:0">${tr('contactsTitle')}</h3><div class="list">${S.contacts.length?S.contacts.map((c,i)=>`<div class="srow" data-i="${i}"><div><div>${c.name}</div><div class="sub">${short(c.address)}</div></div><span data-del="${i}">🗑</span></div>`).join(''):`<div class="srow sub" style="justify-content:center">${tr('contactsEmpty')}</div>`}</div><button class="btn" id="add">+ ${tr('addContact')}</button>`);
  document.querySelectorAll('.srow[data-i]').forEach(r=>r.onclick=e=>{if(e.target.dataset.del!==undefined&&e.target.dataset.del!==''){const i=+e.target.dataset.del;S.contacts.splice(i,1);saveContacts();render();return}
@@ -354,6 +417,7 @@ function settings(){S.view='settings';const sw=on=>`<div class="sw ${on?'on':''}
  <h3>${tr('general')}</h3><div class="list">
  <div class="srow" id="th"><span>${tr('darkTheme')}</span>${sw(S.set.theme==='dark')}</div>
  <div class="srow" id="hb"><span>${tr('hideBalance')}</span>${sw(S.set.hideBal)}</div>
+<div class="srow" id="curBtn"><span>${tr('currency')||'Валюта'}</span><span class="sub">${S.set.currency||'USD'} ›</span></div>
  <div class="srow" id="lg2"><span>${tr('language')}</span><div class="lang"><button data-l="ru" class="${S.set.lang==='ru'?'on':''}">RU</button><button data-l="en" class="${S.set.lang==='en'?'on':''}">EN</button></div></div></div>
  <h3>${tr('security')}</h3><div class="list">
  <div class="srow" id="bio"><span>${tr('bioLogin')}</span>${sw(S.set.bio)}</div>
@@ -361,16 +425,30 @@ function settings(){S.view='settings';const sw=on=>`<div class="sw ${on?'on':''}
  <div class="srow" id="sd"><span>${tr('showSeed')}</span><span class="sub">›</span></div>
  <div class="srow" id="rn"><span>${tr('renameAddr')}</span><span class="sub">›</span></div></div>
  <h3>${tr('contactsTitle')}</h3><div class="list"><div class="srow" id="cb"><span>${tr('contactsTitle')}</span><span class="sub">${S.contacts.length}</span></div></div>
+ <h3>Bridge</h3><div class="list"><div class="srow" id="brg"><span>\ud83c\udf09 ${tr('bridgeTitle')}</span><span class="sub">›</span></div></div>
  <h3>${tr('links')}</h3><div class="list">
  <div class="srow"><a href="${BASE}/wallet" target="_blank">${tr('webWallet')}</a></div>
- <div class="srow"><a href="${BASE}/api" target="_blank">${tr('nodeApi')}</a></div></div>
+ <div class="srow"><a href="${BASE}/api" target="_blank">${tr('nodeApi')}</a></div>
+ <div class="srow"><a href="${BASE}/exchange" target="_blank">${tr('exchange')}</a></div></div>
  <h3>${tr('account')}</h3><div class="list"><div class="srow" id="lo"><span class="out">${tr('exitWallet')}</span></div><div class="srow" id="lgt"><span class="out">${tr('deleteAll')}</span></div></div>
- <p class="sub" style="text-align:center;margin-top:24px">KazWallet 1.2 · ${S.info.height||'—'}</p></div>`);
+ <p class="sub" style="text-align:center;margin-top:24px">KazWallet 1.3 · ${S.info.height||'—'}</p></div>`);
  $('#bk').onclick=home;
  $('#th').onclick=async()=>{S.set.theme=S.set.theme==='dark'?'light':'dark';setTheme(S.set.theme);await saveSet();settings()};
  $('#hb').onclick=async()=>{S.set.hideBal=!S.set.hideBal;await saveSet();settings()};
+$('#curBtn').onclick=()=>{
+  const cur=S.set.currency||'USD';
+  const list=Object.keys(CURRENCIES).map(c=>
+    `<div class="row" data-c="${c}" style="cursor:pointer"><div>${c} (${CURRENCIES[c].n})</div>${c===cur?'<div class="sub">✓</div>':''}</div>`
+  ).join('');
+  modal(`<div class="sheet-title">${tr('currency')}</div><div class="list">${list}</div><button class="btn sec" id="cc">${tr('sendCancel')}</button>`);
+  document.querySelectorAll('[data-c]').forEach(el=>el.onclick=async()=>{
+    S.set.currency=el.dataset.c; await saveSet(); await fetchFxRates(); closeModal(); settings(); home();
+  });
+  $('#cc').onclick=closeModal;
+};
  document.querySelectorAll('.lang button').forEach(b=>b.onclick=async()=>{S.set.lang=b.dataset.l;await saveSet();settings()});
  $('#cb').onclick=()=>contactsScreen();
+ $('#brg').onclick=()=>bridgeScreen();
  $('#bio').onclick=async()=>{
   if(S.set.bio){S.set.bio=false;await bioDelete();await saveSet();return settings()}
   if(!(await bioAvailable())){toast(tr('bioUnavailable'));return}
@@ -397,9 +475,78 @@ function settings(){S.view='settings';const sw=on=>`<div class="sw ${on?'on':''}
 document.addEventListener('touchstart',e=>{y0=(S.view==='home'&&window.scrollY<=0&&!$('#modal'))?e.touches[0].clientY:null},{passive:true});
 document.addEventListener('touchmove',e=>{if(y0==null)return;const dy=e.touches[0].clientY-y0;const el=$('#pull');
  if(dy>20){el.textContent=dy>70?tr('releaseRefresh'):tr('pullRefresh');el.classList.add('show');pulled=dy>70}},{passive:true});
-document.addEventListener('touchend',()=>{if(pulled){$('#pull').classList.remove('show');refresh().then(()=>toast(tr('refreshed')))}else{$('#pull').classList.remove('show')}y0=null;pulled=false});
+document.addEventListener('touchend',()=>{if(pulled){$('#pull').classList.remove('show');S.polyT=0;S.polyH=0;refresh().then(()=>toast(tr('refreshed')))}else{$('#pull').classList.remove('show')}y0=null;pulled=false});
 })();
 
+function polyAccounts(){return S.accounts.filter(a=>a.chain==='polygon')}
+async function bridgeScreen(){
+ let tab=1,info=null,selPoly=0;
+ const render=async()=>{
+  if(!info){try{info=await (await fetch(BASE+'/bridge/info')).json()}catch(e){info={error:true}}}
+  const infoRows=info&&info.enabled?`
+   <div class="kv"><span>wKAZ Contract</span><b>${short(info.contract||'')}</b></div>
+   ${info.supply_wkaz!=null?`<div class="kv"><span>Minted wKAZ</span><b>${info.supply_wkaz}</b></div>`:''}
+   ${info.vault_kaz!=null?`<div class="kv"><span>KAZ Vault</span><b>${info.vault_kaz}</b></div>`:''}
+   <div class="kv"><span>Minimum</span><b>${info.min_kaz||0} KAZ</b></div>`:
+   `<div class="kv"><span>Status</span><b>${info&&info.error?'error loading':'bridge disabled'}</b></div>`;
+  const polys=polyAccounts();
+  modal(`<div class="sheet-icon">\ud83c\udf09</div><div class="sheet-title">${tr('bridgeTitle')}</div><div class="sheet-sub">${tr('bridgeSub')}</div>
+  <div class="list" style="padding:4px 14px;margin-bottom:14px">${infoRows}</div>
+  <div class="tabs"><button id="bt1" class="${tab===1?'on':''}">${tr('bridgeTab1')}</button><button id="bt2" class="${tab===2?'on':''}">${tr('bridgeTab2')}</button></div>
+  ${tab===1?`
+   <div class="field"><label>${tr('bridgeUser')}</label><input id="bu" autocomplete="username"></div>
+   <div class="field"><label>${tr('bridgePass')}</label><input id="bp" type="password" autocomplete="current-password"></div>
+   <div class="field"><label>${tr('bridgeToAddr')}</label><input id="bto" placeholder="0x..." value="${polys[0]?polys[0].address:''}"></div>
+   <div class="field"><label>${tr('bridgeAmt')}</label><input id="bamt1" type="number" step="any" placeholder="0.0"></div>
+   <button class="btn" id="bgo1">${tr('bridgeGo1')}</button>
+   <div class="sheet-sub" style="margin-top:10px">${tr('bridgeNote1')}</div>`
+  :`
+   ${polys.length?`
+   ${polys.length>1?`<label>Polygon ${tr('name')}</label><select id="bacc" class="field" style="padding:12px 14px;border:0;border-radius:14px;background:var(--card2);color:var(--text);width:100%;margin-bottom:12px">${polys.map((x,i)=>`<option value="${i}" ${i===selPoly?'selected':''}>${x.name} · ${short(x.address)}</option>`).join('')}</select>`:''}
+   <div class="kv"><span>${tr('bridgeWkazBal')}</span><b id="bwbal">—</b></div>
+   <div class="field"><label>${tr('bridgeAmt2')}</label><input id="bamt2" type="number" step="any" placeholder="0.0"></div>
+   <div class="field"><label>${tr('bridgeKazAddr')}</label><input id="bkaz" placeholder="kaz_..." value="${cur()&&cur().chain!=='polygon'?cur().address:''}"></div>
+   <button class="btn" id="bgo2">${tr('bridgeGo2')}</button>
+   <div class="sheet-sub" style="margin-top:10px">${tr('bridgeNote2')}</div>`
+   :`<div class="sheet-sub">${tr('bridgeNeedPoly')}</div>`}`}`);
+  $('#bt1').onclick=()=>{tab=1;render()};
+  $('#bt2').onclick=()=>{tab=2;render()};
+  if(tab===1){
+   $('#bgo1').onclick=async()=>{const b=$('#bgo1');b.disabled=true;b.textContent=tr('bridgeSending');
+    try{const r=await fetch(BASE+'/bridge/mint',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({username:$('#bu').value,password:$('#bp').value,address:$('#bto').value.trim(),amount:$('#bamt1').value.replace(',','.')})});
+     const d=await r.json();
+     if(!r.ok)throw new Error(d.error||'Error');
+     toast(d.message||'OK');
+     // Добавляем операцию в локальную историю
+     S.hist.unshift({
+      poly:1, kind:'in', symbol:'wKAZ', amount:parseFloat($('#bamt1').value.replace(',','.'))||0,
+      other:'Bridge', ts:Date.now()/1000, hash:'bridge_mint_'+Date.now(), status:'confirmed', bridge:true
+     });
+     // Сохраняем историю, если есть функция, или просто обновляем UI
+     try{await store.set('polyHist:'+cur().address, JSON.stringify(S.hist))}catch(e){}
+     closeModal()}
+    catch(e){toast(e.message);b.disabled=false;b.textContent=tr('bridgeGo1')}}
+  } else if(polys.length){
+   const acc=polys[Math.min(selPoly,polys.length-1)];
+   const accSel=$('#bacc');if(accSel)accSel.onchange=()=>{selPoly=parseInt(accSel.value,10)||0;render()};
+   (async()=>{try{const provider=new ethers.JsonRpcProvider(POLY_RPC);const c=new ethers.Contract(WKAZ_CONTRACT,WKAZ_ABI,provider);
+    const bal=await c.balanceOf(acc.address);const el=$('#bwbal');if(el)el.textContent=ethers.formatUnits(bal,8)}catch(e){}})();
+   $('#bgo2').onclick=async()=>{const b=$('#bgo2');b.disabled=true;b.textContent=tr('bridgeSending');
+    try{const kaz=$('#bkaz').value.trim();
+     if(!/^kaz_[0-9a-f]{40}$/.test(kaz))throw new Error('Invalid KAZ address (kaz_ + 40 hex chars)');
+     const amtStr=$('#bamt2').value.replace(',','.')||'0';const amount=ethers.parseUnits(amtStr,8);
+     if(amount<=0n)throw new Error(tr('needAddrAmount'));
+     const provider=new ethers.JsonRpcProvider(POLY_RPC);
+     const wallet=new ethers.Wallet(acc.seed&&acc.seed.includes(' ')?ethers.Wallet.fromPhrase(acc.seed).privateKey:acc.seed,provider);
+     const c=new ethers.Contract(WKAZ_CONTRACT,WKAZ_ABI,wallet);
+     const tx=await c.bridgeToKaz(amount,kaz);
+     toast('tx: '+short(tx.hash));
+     await tx.wait();
+     toast(tr('sentOk'));closeModal()}
+    catch(e){toast(e.shortMessage||e.message);b.disabled=false;b.textContent=tr('bridgeGo2')}}
+  }};
+ render()}
 if(P.App){
  P.App.addListener('backButton',()=>{if($('#modal'))closeModal();else if(S.view==='settings')home();else P.App.minimizeApp&&P.App.minimizeApp()});
  P.App.addListener('appStateChange',s=>{if(!s.isActive)S.left=Date.now();else if(S.pin&&Date.now()-(S.left||0)>30000){S.pin=null;unlock()}})}
@@ -421,6 +568,370 @@ async function setupPush(){
  }catch(e){}}
 async function registerPushForAll(){ /* notifier отключён временно */ }
 
+
+
+/* ================= Polygon: все токены сети ================= */
+const POLY_SCAN='https://polygon.blockscout.com';
+const POLY_API=POLY_SCAN+'/api/v2';
+const MC3='0xcA11bde05977b3631167028862bE2a173976CA11';
+const ERC20_ABI=['function balanceOf(address) view returns (uint256)','function transfer(address,uint256) returns (bool)','function decimals() view returns (uint8)','function symbol() view returns (string)','function name() view returns (string)'];
+const MC3_ABI=['function aggregate3((address target,bool allowFailure,bytes callData)[] calls) payable returns ((bool success,bytes returnData)[])'];
+const POLY_LIST=[
+ {a:'0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270',s:'WPOL',n:'Wrapped POL',d:18},
+ {a:'0xc2132D05D31c914a87C6611C10748AEb04B58e8F',s:'USDT0',n:'Tether USD',d:6},
+ {a:'0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359',s:'USDC',n:'USD Coin',d:6},
+ {a:'0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174',s:'USDC.e',n:'USD Coin (bridged)',d:6},
+ {a:'0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619',s:'WETH',n:'Wrapped Ether',d:18},
+ {a:'0x1BFD67037B42Cf73acF2047067bd4F2C47D9BfD6',s:'WBTC',n:'Wrapped BTC',d:8},
+ {a:'0x8f3Cf7ad23Cd3CaDbD9735AFf958023239c6A063',s:'DAI',n:'Dai Stablecoin',d:18},
+ {a:'0xD6DF932A45C0f255f85145f286eA0b292B21C90B',s:'AAVE',n:'Aave',d:18},
+ {a:'0x53E0bca35eC356BD5ddDFebbD1Fc0fD03FaBad39',s:'LINK',n:'Chainlink',d:18},
+ {a:WKAZ_CONTRACT,s:'wKAZ',n:'Wrapped KazCoin',d:8}
+];
+const KNOWN={};POLY_LIST.forEach(x=>KNOWN[x.a.toLowerCase()]=x);
+const SPAM_RE=/(https?:|www\.|t\.me|\.com|\.net|\.org|\.site|\.vip|\.cash|\.xyz|claim|airdrop|reward|voucher|visit|✅|🎁|\$)/i;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+
+function tIcon(t,cls){const L=esc((t.symbol||'?').trim().charAt(0).toUpperCase()||'?');
+ return `<div class="ticon ${cls||''}"><span>${L}</span>${t.icon?`<img src="${esc(t.icon)}" onerror="this.remove()">`:''}</div>`}
+function isSpamToken(t){if(t.rate>0||KNOWN[t.address]||S.custom.some(c=>c.a===t.address))return false;
+ return true}
+function normToken(t,val){const address=String(t.address_hash||t.address||'').toLowerCase();
+ let d=parseInt(t.decimals,10);if(!isFinite(d)||d<0||d>36)d=18;
+ let balance=0;try{balance=Number(ethers.formatUnits(val||'0',d))}catch(e){balance=0}
+ const o={address,symbol:String(t.symbol||'').trim()||'???',name:String(t.name||'').trim(),decimals:d,balance,raw:String(val||'0'),rate:Number(t.exchange_rate||0)||0,icon:t.icon_url||'',type:t.type||'ERC-20'};
+ o.usd=o.balance*o.rate;o.spam=isSpamToken(o);return o}
+let _ppInst=null,_ppUrl='';
+function polyProvider(){
+ const url=(typeof POLY_RPC_FALLBACKS!=='undefined'&&POLY_RPC_FALLBACKS[1])||'https://polygon-bor-rpc.publicnode.com';
+ if(!_ppInst||_ppUrl!==url){_ppInst=new ethers.JsonRpcProvider(url,POLY_CHAIN_ID,{staticNetwork:true});_ppUrl=url}
+ return _ppInst}
+function polyWallet(a){const provider=polyProvider();
+ const pk=a.seed&&a.seed.indexOf(' ')>-1?ethers.Wallet.fromPhrase(a.seed.trim()).privateKey:a.seed;
+ return {provider,wallet:new ethers.Wallet(pk,provider)}}
+async function polyFees(provider){const fd=await provider.getFeeData();const min=ethers.parseUnits('30','gwei');
+ let prio=fd.maxPriorityFeePerGas||0n;if(prio<min)prio=min;
+ let mx=fd.maxFeePerGas||fd.gasPrice||ethers.parseUnits('100','gwei');if(mx<prio)mx=prio*2n;
+ return {maxFeePerGas:mx+prio,maxPriorityFeePerGas:prio}}
+
+async function polyTokensRpc(addr){
+ try{const p=polyProvider();const iface=new ethers.Interface(ERC20_ABI);const cd=iface.encodeFunctionData('balanceOf',[addr]);
+  const mc=new ethers.Contract(MC3,MC3_ABI,p);
+  const res=await mc.aggregate3.staticCall(POLY_LIST.map(x=>({target:x.a,allowFailure:true,callData:cd})));
+  const out=[];
+  res.forEach((r,i)=>{if(!r.success)return;let v;try{v=iface.decodeFunctionResult('balanceOf',r.returnData)[0]}catch(e){return}
+   if(v<=0n)return;const m=POLY_LIST[i];
+   out.push({address:m.a.toLowerCase(),symbol:m.s,name:m.n,decimals:m.d,balance:Number(ethers.formatUnits(v,m.d)),raw:v.toString(),rate:0,icon:'',type:'ERC-20',usd:0,spam:false})});
+  return out}catch(e){return null}}
+async function polyFetchTokens(addr){
+ let list=null;
+ try{const r=await fetch(POLY_API+'/addresses/'+addr+'/token-balances');
+  if(r.ok){const j=await r.json();
+   if(Array.isArray(j)){list=[];j.forEach(it=>{const t=it.token||{};if((t.type||'ERC-20')!=='ERC-20')return;const n=normToken(t,it.value);if(n.balance>0)list.push(n)})}}}catch(e){}
+ if(!list)list=await polyTokensRpc(addr);
+ if(!list)return null;
+ const have={};list.forEach(t=>have[t.address]=1);
+ for(const c of S.custom){if(have[c.a])continue;
+  try{const ct=new ethers.Contract(c.a,ERC20_ABI,polyProvider());const v=await ct.balanceOf(addr);
+   if(v>0n)list.push({address:c.a,symbol:c.s,name:c.n,decimals:c.d,balance:Number(ethers.formatUnits(v,c.d)),raw:v.toString(),rate:0,icon:'',type:'ERC-20',usd:0,spam:false})}catch(e){}}
+
+ // Принудительная проверка wKAZ напрямую из блокчейна
+ try{
+  const wkazAddr='0x0aef136f9b3096e79ec60b76cd4d26e71c79dbb7';
+  const ct=new ethers.Contract(wkazAddr,ERC20_ABI,polyProvider());
+  const v=await ct.balanceOf(addr);
+  const balStr=ethers.formatUnits(v,8);
+  const bal=Number(balStr);
+  // Удаляем старую запись wKAZ, чтобы не дублировать
+  list=list.filter(t=>t.address!==wkazAddr);
+  if(v>0n){
+   list.push({address:wkazAddr,symbol:'wKAZ',name:'Wrapped KazCoin',decimals:8,balance:bal,raw:v.toString(),rate:0,icon:'',type:'ERC-20',usd:0,spam:false});
+  }
+ }catch(e){console.warn('wKAZ direct check failed',e)}
+
+ list.forEach(t=>{t.spam=isSpamToken(t)});
+ return list}
+function polyVisible(){const vis=S.tokens.filter(t=>!S.hidden.includes(t.address));
+ return {good:vis.filter(t=>!t.spam).sort((a,b)=>(b.usd-a.usd)||(b.balance-a.balance)),junk:vis.filter(t=>t.spam)}}
+
+async function polyFetchHistory(addr){
+ const me=addr.toLowerCase(),out=[],seen={};
+ try{const [txr,trr]=await Promise.all([
+   fetch(POLY_API+'/addresses/'+addr+'/transactions').then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]})),
+   fetch(POLY_API+'/addresses/'+addr+'/token-transfers?type=ERC-20').then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}))]);
+  (txr.items||[]).forEach(t=>{let val=0;try{val=Number(ethers.formatEther(t.value||'0'))}catch(e){}
+   if(!(val>0))return;
+   const from=String((t.from&&t.from.hash)||'').toLowerCase(),to=String((t.to&&t.to.hash)||'').toLowerCase();
+   const inn=to===me;const k=t.hash+'|POL';if(seen[k])return;seen[k]=1;
+   let fee=0;try{fee=Number(ethers.formatEther((t.fee&&t.fee.value)||'0'))}catch(e){}
+   out.push({poly:1,kind:inn?'in':'out',symbol:POLY_SYMBOL,amount:val,other:inn?from:to,ts:Date.parse(t.timestamp)/1000||0,hash:t.hash,status:t.status==='ok'?'confirmed':'failed',fee})});
+  (trr.items||[]).forEach(t=>{const tk=t.token||{};
+   const tkAddr=String(tk.address_hash||'').toLowerCase();
+   const isWkaz=tkAddr==='0x0aef136f9b3096e79ec60b76cd4d26e71c79dbb7';
+   const isKnown=KNOWN[tkAddr];
+   
+   // Пропускаем только если это НЕ wKAZ и (спам или нулевой баланс)
+   if(!isWkaz&&!(isKnown&&(tk.type||'ERC-20')==='ERC-20')){
+    if((tk.type||'ERC-20')!=='ERC-20')return;
+    const n=normToken(tk,(t.total&&t.total.value)||'0');
+    if(n.spam||!(n.balance>0))return;
+   }
+   
+   const n=normToken(tk,(t.total&&t.total.value)||'0');
+   const from=String((t.from&&t.from.hash)||'').toLowerCase(),to=String((t.to&&t.to.hash)||'').toLowerCase();
+   const inn=to===me;
+   const k=t.transaction_hash+'|'+n.address+'|'+from+'|'+to+'|'+((t.total&&t.total.value)||'0');
+   if(seen[k])return;
+   seen[k]=1;
+   
+   // Для wKAZ показываем даже если баланс 0 (операции моста)
+   const amount=isWkaz?Math.abs(n.balance):n.balance;
+   out.push({poly:1,kind:inn?'in':'out',symbol:n.symbol,amount:amount,other:inn?from:to,ts:Date.parse(t.timestamp)/1000||0,hash:t.transaction_hash,status:'confirmed',token:n.address})});
+ }catch(e){}
+
+ // Специальный запрос для операций с wKAZ (мост mint/burn)
+ try{
+  const wkazAddr='0x0aef136f9b3096e79ec60b76cd4d26e71c79dbb7';
+  const r=await fetch(POLY_API+'/tokens/'+wkazAddr+'/transfers?address='+addr);
+  if(r.ok){
+   const j=await r.json();
+   (j.items||[]).forEach(t=>{
+    const from=String((t.from&&t.from.hash)||'').toLowerCase();
+    const to=String((t.to&&t.to.hash)||'').toLowerCase();
+    const inn=to===me;
+    const val=(t.total&&t.total.value)||'0';
+    const amount=Number(ethers.formatUnits(val,8));
+    const k=t.transaction_hash+'|'+wkazAddr+'|'+from+'|'+to+'|'+val;
+    if(seen[k])return;
+    seen[k]=1;
+    out.push({
+     poly:1,
+     kind:inn?'in':'out',
+     symbol:'wKAZ',
+     amount:amount,
+     other:inn?from:to,
+     ts:Date.parse(t.timestamp)/1000||0,
+     hash:t.transaction_hash,
+     status:'confirmed',
+     token:wkazAddr,
+     bridge:true
+    });
+   });
+  }
+ }catch(e){console.warn('wKAZ bridge history fetch failed',e)}
+ out.sort((a,b)=>b.ts-a.ts);return out.slice(0,60)}
+async function polyPendingLoad(addr){try{S.pending=JSON.parse(await store.get('polyPend:'+addr)||'[]')}catch(e){S.pending=[]}}
+async function polyPendingSave(){const a=cur();if(a&&a.chain==='polygon')await store.set('polyPend:'+a.address,JSON.stringify(S.pending))}
+async function polyPendingCheck(){if(!S.pending.length)return;
+ try{const p=polyProvider();const keep=[];
+  for(const t of S.pending){let rc=null;try{rc=await p.getTransactionReceipt(t.hash)}catch(e){}
+   if(!rc)keep.push(t)}
+  if(keep.length!==S.pending.length){S.pending=keep;await polyPendingSave()}}catch(e){}}
+async function polyCoinPrice(){if(S.polPrice&&Date.now()-S.polPriceT<300000)return S.polPrice;
+ try{const r=await fetch(POLY_API+'/stats');const j=await r.json();const p=Number(j.coin_price||j.coin_price_usd||0);
+  if(p>0){S.polPrice=p;S.polPriceT=Date.now()}}catch(e){}
+ return S.polPrice||0}
+async function refreshPoly(acc){const addr=acc.address;
+ if(S.polyAddr!==addr){S.polyAddr=addr;S.tokens=[];S.hist=[];S.polyT=0;S.polyH=0;await polyPendingLoad(addr)}
+ const now=Date.now();
+ const bal=await polyBalance(addr);if(bal!==null)S.bal=bal;
+ if(now-S.polyT>30000){const t=await polyFetchTokens(addr);if(t){S.tokens=t;S.polyT=now}}
+ if(now-S.polyH>45000){S.hist=await polyFetchHistory(addr);S.polyH=now}
+ await polyPendingCheck();await polyCoinPrice();S.info={}}
+
+function tokenRow(t){return `<div class="row" data-tok="${t.address}"><div class="tleft">${tIcon(t)}<div class="tmeta"><div>${esc(t.symbol)}</div><div class="sub ell">${esc(t.name||short(t.address))}</div></div></div>
+ <div style="text-align:right;flex:none"><div>${S.set.hideBal?'•••':fmt(t.balance)}</div>${t.usd>0?`<div class="sub">${S.set.hideBal?'•••':ufmt(t.usd)}</div>`:''}</div></div>`}
+function opsRows(){
+ const p=S.pending.map((t,i)=>`<div class="row" data-pend="${i}"><div><div>${tr('sent')} ${esc(t.symbol)}</div><div class="sub ell">${tr('pending')} · ${short(t.other)}</div></div><div class="out">−${fmtH(t.amount)}</div></div>`).join('');
+ const h=S.hist.slice(0,S.show).map((t,i)=>{const inn=t.kind==='in';
+  const d=t.ts?new Date(t.ts*1000).toLocaleString(S.set.lang==='en'?'en-GB':'ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  return `<div class="row" data-hidx="${i}"><div><div>${inn?tr('received'):tr('sent')} ${esc(t.symbol)}</div><div class="sub ell">${esc(nameFor(t.other))} · ${d}</div></div><div class="${inn?'in':'out'}">${inn?'+':'−'}${fmtH(t.amount)}</div></div>`}).join('');
+ return (p+h)||`<div class="row sub" style="justify-content:center;cursor:default">${tr('noOps')}</div>`}
+function homePoly(){S.view='home';const a=cur();if(!a)return;
+ if(S.tab!=='ops')S.tab='tokens';
+ const V=polyVisible();
+ const total=(S.bal||0)*(S.polPrice||0)+V.good.reduce((s,t)=>s+t.usd,0);
+ app(`<div class="wrap"><div class="top"><button class="ic" id="scan">${ICON.scan}</button><button class="chip" id="chip">🟣 ${esc(a.name)} · ${short(a.address)} ▾</button><button class="ic" id="gear">${ICON.gear}</button></div>
+ <div class="bal"><div class="big" id="balTap" style="cursor:pointer">${S.set.hideBal?'• • • • •':fmt(S.bal)} <span style="font-size:20px;color:var(--sub)">${POLY_SYMBOL}</span></div>
+ ${total>0?`<div class="sub">${tr('portfolio')}: ${S.set.hideBal?'•••':ufmt(total)}</div>`:''}</div>
+ <div class="actions"><button id="rcv"><b>↓</b>${tr('receiveBtn')}</button><button id="snd"><b>↑</b>${tr('sendBtn')}</button></div>
+ <div class="tabs"><button id="t1" class="${S.tab==='tokens'?'on':''}">${tr('tokens')}</button><button id="t2" class="${S.tab==='ops'?'on':''}">${tr('ops')}</button></div>
+ <div class="list">${S.tab==='tokens'?(tokenRow({address:'',symbol:POLY_SYMBOL,name:POLY_NAME,balance:S.bal||0,usd:(S.bal||0)*(S.polPrice||0)})+(V.good.length?V.good.map(tokenRow).join(''):'')):opsRows()}</div>
+ ${S.tab==='tokens'?`<button class="btn sec" id="addTok">+ ${tr('addToken')}</button>
+ ${V.junk.length?`<button class="btn sec" id="junkBtn">${S.showAll?tr('hideJunk'):tr('showAllTokens')+' ('+V.junk.length+')'}</button>`:''}
+ ${S.showAll&&V.junk.length?`<div class="banner" style="margin-top:12px">⚠️ ${tr('junkWarn')}</div><div class="list">${V.junk.map(tokenRow).join('')}</div>`:''}`:''}
+ ${S.tab==='ops'&&S.hist.length>S.show?'<button class="btn sec" id="more">···</button>':''}</div>`);
+ $('#scan').onclick=quickScan;$('#gear').onclick=settings;$('#chip').onclick=accountsModal;
+ $('#rcv').onclick=receivePoly;$('#snd').onclick=()=>sendPoly('');
+ $('#balTap').onclick=async()=>{S.set.hideBal=!S.set.hideBal;await saveSet();home()};
+ $('#t1').onclick=()=>{S.tab='tokens';home()};$('#t2').onclick=()=>{S.tab='ops';S.show=30;home()};
+ const at=$('#addTok');if(at)at.onclick=addTokenFlow;
+ const jb=$('#junkBtn');if(jb)jb.onclick=()=>{S.showAll=!S.showAll;home()};
+ const m=$('#more');if(m)m.onclick=()=>{S.show+=30;home()};
+ document.querySelectorAll('[data-tok]').forEach(el=>el.onclick=()=>tokenDetails(el.dataset.tok));
+ document.querySelectorAll('[data-hidx]').forEach(el=>el.onclick=()=>polyTxDetails(S.hist[+el.dataset.hidx]));
+ document.querySelectorAll('[data-pend]').forEach(el=>el.onclick=()=>polyTxDetails(Object.assign({},S.pending[+el.dataset.pend],{status:'pending'})))}
+
+function tokenDetails(address){const t=S.tokens.find(x=>x.address===address);if(!t)return;
+ const hidden=S.hidden.includes(t.address);
+ modal(`<div style="text-align:center">${tIcon(t,'big')}<div class="sheet-title" style="margin-top:12px">${esc(t.symbol)}</div><div class="sheet-sub">${esc(t.name)}</div>
+ <div class="big" style="font-size:30px">${S.set.hideBal?'•••':fmt(t.balance)}</div>${t.usd>0?`<div class="sub">≈ ${ufmt(t.usd)}</div>`:''}</div>
+ <div class="addr-card" style="margin-top:16px">${esc(t.address)}</div>
+ <button class="btn" id="tsnd">${tr('sendBtn')}</button>
+ <button class="btn sec" id="tcp">${tr('copyAddr')}</button>
+ <button class="btn sec" id="thide">${hidden?tr('showToken'):tr('hideToken')}</button>
+ <a class="btn sec" style="display:block;text-align:center" href="${POLY_SCAN}/token/${esc(t.address)}" target="_blank">${tr('explorer')}</a>`);
+ $('#tsnd').onclick=()=>sendPoly(t.address);
+ $('#tcp').onclick=()=>copy(t.address);
+ $('#thide').onclick=async()=>{if(hidden)S.hidden=S.hidden.filter(x=>x!==t.address);else S.hidden.push(t.address);
+  await store.set('polyHidden',JSON.stringify(S.hidden));closeModal();home()}}
+function addTokenFlow(){
+ modal(`<div class="sheet-icon">🪙</div><div class="sheet-title">${tr('addToken')}</div><div class="sheet-sub">Polygon</div>
+ <div class="field"><label>${tr('tokenContract')}</label><input id="tca" placeholder="0x..."></div>
+ <button class="btn" id="tadd">${tr('add')}</button><button class="btn sec" id="tcn">${tr('cancel')}</button>`);
+ $('#tcn').onclick=closeModal;
+ $('#tadd').onclick=async()=>{const v=$('#tca').value.trim();
+  if(!ethers.isAddress(v))return toast(tr('invalidContract'));
+  const addr=ethers.getAddress(v).toLowerCase();
+  if(S.custom.some(c=>c.a===addr))return toast(tr('tokenAdded'));
+  const b=$('#tadd');b.disabled=true;b.textContent='…';
+  try{const c=new ethers.Contract(addr,ERC20_ABI,polyProvider());
+   let d,s,n;try{d=Number(await c.decimals())}catch(e){throw new Error('x')}
+   try{s=String(await c.symbol())}catch(e){s=short(addr)}
+   try{n=String(await c.name())}catch(e){n=''}
+   S.custom.push({a:addr,s:s,n:n,d:d});await store.set('polyCustom',JSON.stringify(S.custom));
+   S.hidden=S.hidden.filter(x=>x!==addr);await store.set('polyHidden',JSON.stringify(S.hidden));
+   closeModal();toast(tr('tokenAdded'));S.polyT=0;refresh();
+  }catch(e){b.disabled=false;b.textContent=tr('add');toast(tr('tokenNotFound'))}}}
+function assetPicker(curAddr,cb){const V=polyVisible();
+ const assets=[{address:'',symbol:POLY_SYMBOL,name:POLY_NAME,balance:S.bal||0,icon:''}].concat(V.good);
+ modal(`<div class="sheet-title">${tr('chooseAsset')}</div><div class="list" style="margin-top:12px">${assets.map(x=>`<div class="row" data-as="${x.address}"><div class="tleft">${tIcon(x)}<div class="tmeta"><div>${esc(x.symbol)}</div><div class="sub ell">${esc(x.name||'')}</div></div></div><div style="text-align:right;flex:none">${S.set.hideBal?'•••':fmt(x.balance)}${x.address===curAddr?' ✓':''}</div></div>`).join('')}</div>`);
+ document.querySelectorAll('[data-as]').forEach(el=>el.onclick=()=>cb(el.dataset.as))}
+async function polySend(a,sel,to,amStr){
+ const {provider,wallet}=polyWallet(a);const fees=await polyFees(provider);
+ const reserve=Number(ethers.formatEther(fees.maxFeePerGas*(sel.address?80000n:21000n)));
+ if((S.bal||0)<reserve)throw new Error(tr('needPol'));
+ let tx;
+ if(!sel.address)tx=await wallet.sendTransaction({to,value:ethers.parseEther(amStr),maxFeePerGas:fees.maxFeePerGas,maxPriorityFeePerGas:fees.maxPriorityFeePerGas});
+ else tx=await (new ethers.Contract(sel.address,ERC20_ABI,wallet)).transfer(to,ethers.parseUnits(amStr,sel.decimals),{maxFeePerGas:fees.maxFeePerGas,maxPriorityFeePerGas:fees.maxPriorityFeePerGas});
+ S.pending.unshift({hash:tx.hash,ts:Date.now()/1000,amount:Number(amStr),symbol:sel.symbol,other:to,kind:'out'});
+ await polyPendingSave();return tx}
+function sendPoly(tokAddr,to,amount){
+ const a=cur();if(!a||a.chain!=='polygon')return;
+ to=String(to||'').replace(/^ethereum:/i,'').split('@')[0].split('?')[0];
+ const V=polyVisible();
+ const assets=[{address:'',symbol:POLY_SYMBOL,name:POLY_NAME,decimals:18,balance:S.bal||0,raw:null,rate:S.polPrice||0,icon:'',usd:0}].concat(V.good);
+ const sel=assets.find(x=>x.address===(tokAddr||''))||assets[0];
+ modal(`<div class="sheet-title" style="text-align:left">${tr('sendTitle')}</div>
+ <label>${tr('asset')}</label>
+ <button class="asset" id="as">${tIcon(sel)}<div class="tmeta" style="text-align:left"><div>${esc(sel.symbol)}</div><div class="sub">${S.set.hideBal?'•••':fmt(sel.balance)}</div></div><span class="sub">▾</span></button>
+ <label>${tr('recipientAddr')}</label><div style="display:flex;gap:8px"><input id="to" value="${esc(to)}" placeholder="0x..."><button class="ic" id="pst" style="flex:none;background:var(--card2)">${ICON.paste}</button><button class="ic" id="bk" style="flex:none;background:var(--card2)">${ICON.book}</button><button class="ic" id="sc" style="flex:none;background:var(--card2)">${ICON.scan}</button></div>
+ <label>${tr('amountLbl')}</label><div style="display:flex;gap:8px"><input id="am" type="number" step="any" value="${esc(amount||'')}" placeholder="0.0"><button class="btn sec" id="mx" style="width:auto;margin:0;padding:0 16px;flex:none">${tr('maxBtn')}</button></div>
+ <div class="kv" style="margin-top:10px"><span>${tr('networkFee')}</span><b id="pfe">—</b></div>
+ <div class="slider" id="sld"><div class="slider-fill" id="sldFill"></div><div class="slider-label" id="sldLbl">${tr('swipeToSend')}</div><div class="slider-handle" id="sldH"><svg viewBox="0 0 24 24" width="22" height="22" style="stroke:#fff;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div></div>
+ <button class="btn sec" id="cnc">${tr('cancel')}</button>`);
+ const keep=()=>({to:$('#to').value,am:$('#am').value});
+ const estFee=async()=>{const el=$('#pfe');if(!el)return;
+  const r=$('#to').value.trim(),amStr=($('#am').value||'').replace(',','.');
+  if(!ethers.isAddress(r)){el.textContent='—';return}
+  el.textContent='…';
+  try{
+   const {provider,wallet}=polyWallet(a);
+   const fees=await polyFees(provider);
+   let gas;
+   // Если сумма не введена или <= 0, берём минимальную для оценки газа (1 единица токена или 0.001 POL)
+   const estAm = (amStr && parseFloat(amStr)>0) ? amStr : (sel.address ? '1' : '0.001');
+   if(!sel.address) gas=await provider.estimateGas({from:a.address,to:r,value:ethers.parseEther(estAm)});
+   else gas=await (new ethers.Contract(sel.address,ERC20_ABI,wallet)).transfer.estimateGas(r,ethers.parseUnits(estAm,sel.decimals));
+   const cost=Number(ethers.formatEther(gas*fees.maxFeePerGas));
+   const costUsd=cost*(S.polPrice||0);
+   const feeDisplay = costUsd > 0 ? ' (' + ufmt(costUsd) + ')' : '';
+   if($('#pfe'))$('#pfe').textContent='≈ '+fmt(cost)+' '+POLY_SYMBOL+feeDisplay;
+  }catch(e){
+   const stdGas = sel.address ? 65000n : 21000n;
+   // Если fees не успел определиться из-за ошибки, берём безопасные 50 Gwei
+   const safeFee = (typeof fees !== 'undefined' && fees.maxFeePerGas) ? fees.maxFeePerGas : 50000000000n;
+   const fallbackCost = Number(ethers.formatEther(stdGas * safeFee));
+   const fallbackUsd = fallbackCost * (S.polPrice || 0);
+   const fallbackDisplay = fallbackUsd > 0 ? ' (' + ufmt(fallbackUsd) + ')' : '';
+   if($('#pfe')) $('#pfe').textContent = '≈ ' + fmt(fallbackCost) + ' ' + POLY_SYMBOL + fallbackDisplay + ' (средн.)';
+  }
+ };
+ let ft=null;const est=()=>{clearTimeout(ft);ft=setTimeout(estFee,500)};
+ $('#cnc').onclick=closeModal;
+ $('#as').onclick=()=>{const k=keep();assetPicker(sel.address,x=>sendPoly(x,k.to,k.am))};
+ $('#to').oninput=est;$('#am').oninput=est;
+ $('#sc').onclick=async()=>{const t=await scanQR();if(t){const q=parseQR(t);$('#to').value=String(q.address).replace(/^ethereum:/i,'').split('@')[0];if(q.amount)$('#am').value=q.amount;est()}};
+ $('#pst').onclick=async()=>{try{let txt='';if(P.Clipboard){const r=await P.Clipboard.read();txt=r.value||''}else{txt=await navigator.clipboard.readText()}
+  const q=parseQR(txt);if(q.address)$('#to').value=String(q.address).replace(/^ethereum:/i,'').split('@')[0];est()}catch(e){toast(tr('copyFail'))}};
+ $('#bk').onclick=()=>{const k=keep();contactsScreen(addr=>sendPoly(sel.address,addr,k.am))};
+ $('#mx').onclick=async()=>{
+  try{
+   if(!sel.address){
+    const v=Math.max(0,(S.bal||0)-0.005); // Запас на газ для POL
+    $('#am').value=v>0?v.toFixed(6):'0';
+   }else{
+    if(sel.raw){
+     $('#am').value=ethers.formatUnits(sel.raw, sel.decimals);
+    }else{
+     $('#am').value=String(sel.balance);
+    }
+   }
+   est();
+  }catch(e){toast('Ошибка расчёта MAX')}
+ };
+ initSlider($('#sld'),$('#sldH'),$('#sldFill'),$('#sldLbl'),
+  ()=>{const r=$('#to').value.trim(),am=parseFloat(($('#am').value||'').replace(',','.'));
+   if(!ethers.isAddress(r)){toast(tr('invalidAddr'));return false}
+   if(!(am>0)){toast(tr('needAddrAmount'));return false}
+   if(am>sel.balance+1e-9){toast(tr('notEnough'));return false}
+   return true},
+  async()=>{const r=$('#to').value.trim(),am=($('#am').value||'').replace(',','.');
+   closeModal();
+   const pin=await checkPin(tr('enterPin'),'',{cancel:true});
+   if(pin==='__wiped__')return;
+   if(pin===null||pin===undefined){sendPoly(sel.address,r,am);return}
+   modal(`<div class="center" style="min-height:40vh"><div class="logo">K</div><div class="sub">${tr('sending')}</div></div>`);
+   try{const tx=await polySend(a,sel,r,am);
+    modal(`<div class="sheet-icon" style="background:var(--ok)">✓</div><div class="sheet-title">${tr('sentTitle')}</div><div class="sheet-sub">${fmt(parseFloat(am))} ${esc(sel.symbol)}</div>
+    <div class="addr-card">${esc(tx.hash)}</div>
+    <button class="btn" id="okd">${tr('done')}</button>
+    ${!S.contacts.find(c=>c.address===r.toLowerCase())?`<button class="btn sec" id="svct">${tr('addContact')}</button>`:''}
+    <a class="btn sec" style="display:block;text-align:center" href="${POLY_SCAN}/tx/${esc(tx.hash)}" target="_blank">${tr('explorer')}</a>`);
+    $('#okd').onclick=()=>{closeModal();home()};
+    const sv=$('#svct');if(sv)sv.onclick=()=>saveContactScreen(r);
+    setTimeout(()=>{S.polyH=0;S.polyT=0;refresh()},4000);
+   }catch(e){closeModal();toast(String(e.shortMessage||e.message||tr('noServer')).slice(0,160))}})}
+function polyTxDetails(t){if(!t)return;const inn=t.kind==='in';
+ const d=t.ts?new Date(t.ts*1000).toLocaleString(S.set.lang==='en'?'en-GB':'ru-RU'):'';
+ modal(`<div class="sheet-title">${inn?tr('received'):tr('sent')} ${esc(t.symbol||'')}</div>
+ <div class="list" style="padding:4px 14px;margin-top:12px">
+ <div class="kv"><span>${tr('amount')}</span><b>${inn?'+':'−'}${fmtH(t.amount)} ${esc(t.symbol||'')}</b></div>
+ <div class="kv"><span>${tr('addrOther')}</span><b>${esc(t.other||'')}</b></div>
+ ${t.fee?`<div class="kv"><span>${tr('networkFee')}</span><b>${fmt(t.fee)} ${POLY_SYMBOL}</b></div>`:''}
+ <div class="kv"><span>${tr('status')}</span><b>${t.status==='confirmed'?tr('confirmed'):(t.status==='failed'?'error':tr('pending'))}</b></div>
+ <div class="kv"><span>${tr('date')}</span><b>${d}</b></div>
+ ${t.hash?`<div class="kv"><span>${tr('txHash')}</span><b>${short(t.hash)}</b></div>`:''}</div>
+ ${t.hash?`<button class="btn sec" id="cph">${tr('txHash')}</button>`:''}
+ ${t.other&&!S.contacts.find(c=>c.address===t.other)?`<button class="btn sec" id="svc">${tr('addContact')}</button>`:''}
+ ${t.hash?`<a class="btn" style="display:block;text-align:center" href="${POLY_SCAN}/tx/${esc(t.hash)}" target="_blank">${tr('explorer')}</a>`:''}`);
+ const cph=$('#cph');if(cph)cph.onclick=()=>copy(t.hash);
+ const svc=$('#svc');if(svc)svc.onclick=()=>{closeModal();addContactFlow(t.other)}}
+
+const CURRENCIES={USD:{s:'$',n:'USD'},EUR:{s:'€',n:'EUR'},CNY:{s:'¥',n:'CNY'},RUB:{s:'₽',n:'RUB'},KZT:{s:'₸',n:'KZT'},GBP:{s:'£',n:'GBP'},TRY:{s:'₺',n:'TRY'}};
+let _fxRates={USD:1,EUR:0.92,CNY:7.2,RUB:90,KZT:450,GBP:0.79,TRY:34};
+async function fetchFxRates(){
+ try{const r=await fetch('https://open.er-api.com/v6/latest/USD');
+  if(r.ok){const j=await r.json();if(j&&j.rates)_fxRates=j.rates}
+ }catch(e){}
+}
+function fxRate(c){return _fxRates[c]||1}
+function ufmt(n){
+ const v=Number(n)||0, c=S.set.currency||'USD', sym=CURRENCIES[c]?CURRENCIES[c].s:'$';
+ const val=v*fxRate(c);
+ if(val>0&&val<0.01)return '<'+sym+'0.01';
+ return sym+fmt(val);
+}
 
 init();
 </script></body></html>

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "724339514413",
+    "project_id": "kazwallet-15c65",
+    "storage_bucket": "kazwallet-15c65.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:724339514413:android:2f6c188b7f6ee5b4ececa4",
+        "android_client_info": {
+          "package_name": "com.kazcoin.wallet"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC9QDd4BmdmqBYr5UJ2eurRy6mrEocEvHQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

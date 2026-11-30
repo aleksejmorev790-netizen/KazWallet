@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KazCoin Wallet</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        body { background: radial-gradient(circle at top, #1e1b4b 0%, #020617 100%); font-family: 'Inter', sans-serif; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+        .glow { box-shadow: 0 0 20px rgba(99, 102, 241, 0.4); }
+        .tab-on { background: #4f46e5; color: #fff; }
+        .tab-off { background: #1e293b; color: #94a3b8; }
+        .link { cursor: pointer; } .link:hover { text-decoration: underline; }
+        .lang-switch { background: rgba(30,41,59,0.8); border: 1px solid rgba(255,255,255,0.12); border-radius: 9999px; padding: 2px; display: flex; gap: 2px; }
+        .lang-btn { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600; color: #94a3b8; background: transparent; border: none; cursor: pointer; }
+        .lang-btn.active { background: #4f46e5; color: #fff; }
+        .flag { font-size: 14px; }
+        .mining-badge { background: #065f46; color: #6ee7b7; font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 600; margin-left: 6px; }
+    </style>
+</head>
+<body class="text-slate-200 min-h-screen flex items-center justify-center p-4">
+
+    <div id="loginScreen" class="glass p-8 rounded-3xl w-full max-w-md glow text-center relative">
+        <div class="absolute top-4 right-4">
+            <div class="lang-switch">
+                <button onclick="setLang('en')" id="btn-en" class="lang-btn active"><span class="flag">🇬🇧</span> EN</button>
+                <button onclick="setLang('ru')" id="btn-ru" class="lang-btn"><span class="flag">🇷🇺</span> RU</button>
+            </div>
+        </div>
+        <h1 class="text-3xl font-bold text-white mb-2">KazCoin</h1>
+        <p class="text-slate-400 mb-8" data-i18n="login_sub">Micro-Blockchain Wallet</p>
+        <div class="space-y-4">
+            <button onclick="createWallet()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-4 rounded-xl transition" data-i18n="btn_create">Create new wallet</button>
+            <div class="flex items-center my-4"><div class="flex-grow border-t border-slate-600"></div><span class="px-3 text-slate-500 text-sm" data-i18n="or">or</span><div class="flex-grow border-t border-slate-600"></div></div>
+            <textarea id="importSeed" data-i18n-placeholder="ph_seed" placeholder="Enter your 12-word seed phrase..." class="w-full bg-slate-800 text-white rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" rows="2"></textarea>
+            <button onclick="importWallet()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 rounded-xl transition" data-i18n="btn_import">Login with seed</button>
+        </div>
+        <div id="loginStatus" class="mt-4 text-sm text-red-400"></div>
+    </div>
+
+    <div id="walletScreen" class="glass p-8 rounded-3xl w-full max-w-md glow hidden my-4">
+        <div class="flex justify-between items-center mb-4 gap-2">
+            <h2 class="text-2xl font-bold text-white">KazCoin</h2>
+            <div class="flex items-center gap-2">
+                <div class="lang-switch">
+                    <button onclick="setLang('en')" id="btn-en2" class="lang-btn active"><span class="flag">🇬🇧</span> EN</button>
+                    <button onclick="setLang('ru')" id="btn-ru2" class="lang-btn"><span class="flag">🇷🇺</span> RU</button>
+                </div>
+                <a href="/pool" class="text-xs bg-indigo-600/80 hover:bg-indigo-500 text-white font-semibold px-3 py-1.5 rounded-lg transition" data-i18n="nav_pool">⛏ Pool</a>
+                <button onclick="logout()" class="text-sm text-red-400 hover:text-red-300" data-i18n="btn_logout">Logout</button>
+            </div>
+        </div>
+
+        <div class="flex gap-2 mb-6">
+            <button id="tabWallet" onclick="showTab('wallet')" class="flex-1 py-2 rounded-xl text-sm font-bold tab-on" data-i18n="tab_wallet">Wallet</button>
+            <button id="tabExplorer" onclick="showTab('explorer')" class="flex-1 py-2 rounded-xl text-sm font-bold tab-off" data-i18n="tab_explorer">Explorer</button>
+        </div>
+
+        <div id="paneWallet">
+            <div class="bg-slate-900/80 rounded-2xl p-6 mb-6 border border-slate-700">
+                <p class="text-slate-400 text-sm mb-1" data-i18n="your_balance">Your balance</p>
+                <div class="flex items-baseline gap-2">
+                    <h3 id="balanceDisplay" class="text-4xl font-extrabold text-white">0</h3>
+                    <span class="text-indigo-400 font-bold">KAZ</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-4 break-all"><span data-i18n="label_address">Address</span>: <span id="myAddress" class="text-indigo-300"></span></p>
+                <button id="copyBtn" onclick="copyText(currentAddress, this)" class="mt-3 text-sm bg-slate-800 hover:bg-slate-700 text-indigo-300 px-3 py-1 rounded-lg transition" data-i18n="btn_copy">📋 Copy address</button>
+                <button type="button" onclick="toggleSeedPhrase()" class="mt-3 ml-2 text-sm bg-slate-800 hover:bg-slate-700 text-amber-300 px-3 py-1 rounded-lg transition" data-i18n="btn_seed">🔑 Seed phrase</button>
+            </div>
+
+            <div id="seedContainer" class="hidden mb-6 bg-yellow-900/30 border border-yellow-700/50 p-4 rounded-xl">
+                <p class="text-yellow-500 text-sm font-bold mb-2" data-i18n="seed_warn">⚠ Save your seed phrase!</p>
+                <p id="seedDisplay" class="text-white font-mono text-sm bg-slate-900 p-2 rounded break-words"></p>
+                <button onclick="downloadWallet()" class="mt-3 text-sm text-indigo-400 hover:underline" data-i18n="btn_download">📥 Download wallet file</button>
+            </div>
+
+            <h3 class="text-lg font-bold text-white mb-3" data-i18n="send_title">Send coins</h3>
+            <input type="text" id="recipient" data-i18n-placeholder="ph_recipient" placeholder="Recipient address (kaz_...)" class="w-full bg-slate-800 text-white rounded-xl p-3 mb-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="number" id="amount" step="any" data-i18n-placeholder="ph_amount" placeholder="Amount KAZ" class="w-full bg-slate-800 text-white rounded-xl p-3 mb-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <div class="flex items-center gap-2 mb-3">
+                <input type="number" id="fee" step="any" value="0.01" min="0.01" class="w-full bg-slate-800 text-white rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <span class="text-slate-400 text-sm whitespace-nowrap" data-i18n="label_fee">fee</span>
+            </div>
+            <button onclick="sendTx()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl transition" data-i18n="btn_send">Send</button>
+            <div id="txStatus" class="mt-3 text-sm text-center"></div>
+
+            <div class="flex gap-2 mt-8 mb-3">
+                <button id="histTab" onclick="showHistTab('regular')" class="flex-1 py-2 rounded-xl text-sm font-bold tab-on"><span data-i18n="history_title">History</span></button>
+                <button id="miningTab" onclick="showHistTab('mining')" class="flex-1 py-2 rounded-xl text-sm font-bold tab-off">🎁 <span data-i18n="mining_title">Mining</span></button>
+            </div>
+            <div id="history" class="space-y-2 max-h-80 overflow-y-auto"><p class="text-slate-500 text-sm" data-i18n="history_empty">Empty so far</p></div>
+            <button id="loadMoreBtn" onclick="loadMoreHistory()" class="hidden w-full mt-3 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm py-2 rounded-xl transition" data-i18n="btn_more">Show more</button>
+        </div>
+
+        <div id="paneExplorer" class="hidden">
+            <div id="exStats" class="grid grid-cols-2 gap-2 mb-4 text-xs"></div>
+            <div class="flex gap-2 mb-4">
+                <input type="text" id="exSearch" data-i18n-placeholder="ph_search" placeholder="Block number or kaz_ address..." class="flex-1 min-w-0 bg-slate-800 text-white rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" onkeydown="if(event.key==='Enter')exSearch()">
+                <button onclick="exSearch()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 rounded-xl transition">🔍</button>
+            </div>
+            <div id="exList">
+                <h3 class="text-lg font-bold text-white mb-3" data-i18n="latest_blocks">Latest blocks</h3>
+                <div id="exBlocks" class="space-y-2 max-h-96 overflow-y-auto"></div>
+                <button id="exMore" onclick="loadBlocks(false)" class="w-full mt-3 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm py-2 rounded-xl transition" data-i18n="btn_more">Show more</button>
+            </div>
+            <div id="exDetail" class="hidden"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentSeed = "", currentAddress = "", exOldest = null, activeTab = 'wallet', histTab = 'regular', historyOffset = 0, miningCache = [];
+        const ADDR_RE = /^kaz_[0-9a-f]{40}$/;
+        let lang = localStorage.getItem('kaz_lang') || 'en';
+        let qrCodeObj = null;
+
+        const i18n = {
+            en: {
+                login_sub: "Micro-Blockchain Wallet", btn_create: "Create new wallet", or: "or", ph_seed: "Enter your 12-word seed phrase...",
+                btn_import: "Login with seed", nav_pool: "⛏ Pool", btn_logout: "Logout", tab_wallet: "Wallet", tab_explorer: "Explorer",
+                your_balance: "Your balance", label_address: "Address", btn_copy: "📋 Copy address", btn_seed: "🔑 Seed phrase",
+                seed_warn: "⚠ Save your seed phrase!", btn_download: "📥 Download wallet file", send_title: "Send coins",
+                ph_recipient: "Recipient address (kaz_...)", ph_amount: "Amount KAZ", label_fee: "fee", btn_send: "Send",
+                history_title: "History", mining_title: "Mining", mining_empty: "No mining rewards yet", history_empty: "Empty so far",
+                latest_blocks: "Latest blocks", btn_more: "Show more", ph_search: "Block number or kaz_ address...",
+                kind_in: "Received", kind_out: "Sent", kind_reward: "Reward", kind_fee: "Fees", pending: "Pending mining",
+                copied: "✅ Copied", fill_fields: "Fill all fields!", sending: "Sending...", success: "Success! Waiting for mining.",
+                error_prefix: "Error: ", login_error: "Login error", seed_not_found: "Seed phrase not found in local storage.",
+                height: "Height", difficulty: "Difficulty", minted: "Minted", mempool: "Mempool", next_block: "Next block in", min_fee: "Min fee",
+                block: "Block", hash: "Hash", txs: "Transactions", miner: "miner", back: "← Back to blocks", prev_hash: "Previous hash",
+                time: "Time", nonce: "Nonce", solve_time: "Solve time", sec: "sec", from: "From", to: "To", block_reward: "Block reward",
+                block_fees: "Block fees", address: "Address", balance: "Balance", history: "History", enter_block_or_addr: "Enter block number or kaz_ address...",
+                commission: "fee"
+            },
+            ru: {
+                login_sub: "Micro-Blockchain Wallet", btn_create: "Создать новый кошелёк", or: "или", ph_seed: "Введите вашу сид-фразу (12 слов)...",
+                btn_import: "Войти по фразе", nav_pool: "⛏ Пул", btn_logout: "Выйти", tab_wallet: "Кошелёк", tab_explorer: "Обозреватель",
+                your_balance: "Ваш баланс", label_address: "Адрес", btn_copy: "📋 Копировать адрес", btn_seed: "🔑 Сид-фраза",
+                seed_warn: "⚠ Сохраните вашу сид-фразу!", btn_download: "📥 Скачать файл кошелька", send_title: "Отправить монеты",
+                ph_recipient: "Адрес получателя (kaz_...)", ph_amount: "Сумма KAZ", label_fee: "комиссия", btn_send: "Отправить",
+                history_title: "История", mining_title: "Майнинг", mining_empty: "Наград за майнинг пока нет", history_empty: "Пока пусто",
+                latest_blocks: "Последние блоки", btn_more: "Показать ещё", ph_search: "Номер блока или адрес kaz_...",
+                kind_in: "Получено", kind_out: "Отправлено", kind_reward: "Награда", kind_fee: "Комиссии", pending: "Ожидает майнинга",
+                copied: "✅ Скопировано", fill_fields: "Заполните все поля!", sending: "Отправка...", success: "Успешно! Ожидает майнинга.",
+                error_prefix: "Ошибка: ", login_error: "Ошибка входа", seed_not_found: "Сид-фраза не найдена в локальном хранилище.",
+                height: "Высота", difficulty: "Сложность", minted: "Выпущено", mempool: "Мемпул", next_block: "След. блок через", min_fee: "Мин. комиссия",
+                block: "Блок", hash: "Хэш", txs: "Транзакций", miner: "майнер", back: "← Назад к блокам", prev_hash: "Предыдущий хэш",
+                time: "Время", nonce: "Nonce", solve_time: "Время поиска", sec: "сек", from: "От", to: "Кому", block_reward: "Награда за блок",
+                block_fees: "Комиссии блока", address: "Адрес", balance: "Баланс", history: "История", enter_block_or_addr: "Введите номер блока или адрес kaz_...",
+                commission: "комиссия"
+            }
+        };
+
+        function t(key) { return (i18n[lang] && i18n[lang][key]) || key; }
+
+        function setLang(l) {
+            lang = l; localStorage.setItem('kaz_lang', l); document.documentElement.lang = l;
+            ['btn-en','btn-en2'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.toggle('active', l === 'en'); });
+            ['btn-ru','btn-ru2'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.toggle('active', l === 'ru'); });
+            document.querySelectorAll('[data-i18n]').forEach(el => { const k = el.getAttribute('data-i18n'); if (i18n[l][k]) el.innerHTML = i18n[l][k]; });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { const k = el.getAttribute('data-i18n-placeholder'); if (i18n[l][k]) el.placeholder = i18n[l][k]; });
+            if (currentAddress) { loadHistory(true); if (activeTab === 'explorer') loadStats(); }
+        }
+
+        window.onload = function() { setLang(lang); const savedSeed = localStorage.getItem('kazcoin_seed'); if (savedSeed) login(savedSeed, false); setInterval(refresh, 15000); };
+        function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+        function refresh() { if (!currentAddress) return; updateBalance(); loadHistory(true); if (activeTab === 'explorer') loadStats(); }
+
+        function copyText(text, btn) {
+            const done = () => { const old = btn.textContent; btn.textContent = t('copied'); setTimeout(() => btn.textContent = old, 1500); };
+            if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done)); } 
+            else fallbackCopy(text, done);
+        }
+        function fallbackCopy(text, done) {
+            const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} document.body.removeChild(ta);
+        }
+
+        function showTab(name) {
+            activeTab = name;
+            document.getElementById('paneWallet').classList.toggle('hidden', name !== 'wallet');
+            document.getElementById('paneExplorer').classList.toggle('hidden', name !== 'explorer');
+            document.getElementById('tabWallet').className = "flex-1 py-2 rounded-xl text-sm font-bold " + (name === 'wallet' ? "tab-on" : "tab-off");
+            document.getElementById('tabExplorer').className = "flex-1 py-2 rounded-xl text-sm font-bold " + (name === 'explorer' ? "tab-on" : "tab-off");
+            if (name === 'explorer') { loadStats(); closeDetail(); loadBlocks(true); }
+        }
+
+        function showHistTab(tab) {
+            histTab = tab;
+            document.getElementById('histTab').className = "flex-1 py-2 rounded-xl text-sm font-bold " + (tab === 'regular' ? "tab-on" : "tab-off");
+            document.getElementById('miningTab').className = "flex-1 py-2 rounded-xl text-sm font-bold " + (tab === 'mining' ? "tab-on" : "tab-off");
+            document.getElementById('loadMoreBtn').classList.toggle('hidden', tab === 'mining');
+            loadHistory(true);
+        }
+
+        async function createWallet() { const res = await fetch('/create_wallet'); const data = await res.json(); login(data.seed_phrase, true); }
+        async function importWallet() {
+            const seed = document.getElementById('importSeed').value.trim(); if (!seed) return;
+            const res = await fetch('/import_wallet', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({seed_phrase: seed}) });
+            if (res.ok) login(seed, false); else document.getElementById('loginStatus').innerText = t('login_error');
+        }
+
+        function login(seed, isNew) {
+            currentSeed = seed;
+            fetch('/import_wallet', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({seed_phrase: seed}) })
+            .then(res => res.json()).then(data => {
+                currentAddress = data.address; localStorage.setItem('kazcoin_seed', seed);
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('walletScreen').classList.remove('hidden');
+                document.getElementById('myAddress').innerText = currentAddress;
+                if (isNew) { document.getElementById('seedContainer').classList.remove('hidden'); document.getElementById('seedDisplay').innerText = seed; }
+                refresh();
+            });
+        }
+
+        function logout() { localStorage.removeItem('kazcoin_seed'); location.reload(); }
+        function updateBalance() { fetch(`/balance/${currentAddress}`).then(r => r.json()).then(d => { document.getElementById('balanceDisplay').innerText = d.balance; }); }
+
+        function renderHistory(box, items, append, isMining) {
+            if (!append) box.innerHTML = "";
+            if (!items.length && !append) { box.appendChild(el('p', "text-slate-500 text-sm text-center", isMining ? t('mining_empty') : t('history_empty'))); return; }
+            const KIND = {in: t('kind_in'), out: t('kind_out'), reward: t('kind_reward'), fee: t('kind_fee')};
+            items.forEach(h => {
+                const row = el('div', "bg-slate-900/60 rounded-xl p-3 border border-slate-700");
+                const top = el('div', "flex justify-between items-center");
+                const kindWrap = el('div', "flex items-center");
+                kindWrap.appendChild(el('span', "text-sm font-bold text-white", KIND[h.kind] || h.kind));
+                if (isMining) kindWrap.appendChild(el('span', "mining-badge", "⛏ POOL"));
+                top.appendChild(kindWrap);
+                const positive = h.amount > 0;
+                top.appendChild(el('span', "text-sm font-bold " + (positive ? "text-green-400" : "text-red-400"), (positive ? "+" : "") + h.amount + " KAZ"));
+                const other = el('div', "text-xs text-slate-500 break-all mt-1", h.other);
+                const meta = el('div', "text-xs mt-1 " + (h.status === "pending" ? "text-yellow-400" : "text-slate-500"));
+                const when = new Date(h.timestamp * 1000).toLocaleString();
+                meta.textContent = h.status === "pending" ? t('pending') + " · " + when : t('block') + " #" + h.block + " · " + when + (h.kind === "out" ? " · " + t('commission') + " " + h.fee : "");
+                row.appendChild(top); row.appendChild(other); row.appendChild(meta); box.appendChild(row);
+            });
+        }
+
+        function loadHistory(reset) {
+            const box = document.getElementById('history');
+            if (reset) { historyOffset = 0; box.innerHTML = ""; }
+            if (histTab === 'mining') {
+                fetch(`/history/${currentAddress}?limit=1000&offset=0`).then(r => r.json()).then(d => {
+                    miningCache = d.mining_history || []; renderHistory(box, miningCache, false, true);
+                }); return;
+            }
+            fetch(`/history/${currentAddress}?limit=50&offset=${historyOffset}`).then(r => r.json()).then(d => {
+                renderHistory(box, d.history, !reset, false); historyOffset += d.history.length;
+                document.getElementById('loadMoreBtn').classList.toggle('hidden', historyOffset >= d.total);
+            });
+        }
+        function loadMoreHistory() { loadHistory(false); }
+
+        async function sendTx() {
+            const recipient = document.getElementById('recipient').value.trim();
+            const amount = parseFloat(document.getElementById('amount').value);
+            const fee = parseFloat(document.getElementById('fee').value);
+            const status = document.getElementById('txStatus');
+            if (!recipient || !amount || !fee) { status.innerText = t('fill_fields'); status.className = "mt-3 text-sm text-center text-red-400"; return; }
+            status.innerText = t('sending'); status.className = "mt-3 text-sm text-center text-yellow-400";
+            const res = await fetch('/tx', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({sender: currentAddress, recipient, amount, fee}) });
+            const data = await res.json();
+            if (res.ok) { status.innerText = t('success'); status.className = "mt-3 text-sm text-center text-green-400"; refresh(); } 
+            else { status.innerText = t('error_prefix') + data.error; status.className = "mt-3 text-sm text-center text-red-400"; }
+        }
+
+        function downloadWallet() {
+            const walletData = { seed_phrase: currentSeed, address: currentAddress, network: "KazCoin" };
+            const blob = new Blob([JSON.stringify(walletData, null, 2)], {type: "application/json"});
+            const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `kazcoin_wallet_${currentAddress.substring(0,8)}.json`; a.click();
+        }
+
+        function loadStats() {
+            fetch('/api').then(r => r.json()).then(d => {
+                const box = document.getElementById('exStats'); box.innerHTML = "";
+                [[t('height'), d.height], [t('difficulty'), d.difficulty], [t('minted'), d.minted + " / " + d.max_supply],
+                 [t('mempool'), d.mempool + " tx"], [t('next_block'), d.next_block_in + " " + t('sec')], [t('min_fee'), d.min_fee]].forEach(([k, v]) => {
+                    const c = el('div', "bg-slate-900/60 rounded-xl p-2 border border-slate-700");
+                    c.appendChild(el('div', "text-slate-500", k)); c.appendChild(el('div', "text-white font-bold break-all", String(v))); box.appendChild(c);
+                });
+            });
+        }
+
+        function short(s) { return s ? s.slice(0, 10) + "…" + s.slice(-6) : "—"; }
+        async function loadBlocks(reset) {
+            if (reset) { exOldest = null; document.getElementById('exBlocks').innerHTML = ""; }
+            let url = '/blocks?limit=15'; if (exOldest !== null) url += '&before=' + exOldest;
+            const d = await (await fetch(url)).json(); const box = document.getElementById('exBlocks');
+            d.blocks.forEach(b => {
+                const row = el('div', "bg-slate-900/60 rounded-xl p-3 border border-slate-700 link"); row.onclick = () => openBlock(b.index);
+                const top = el('div', "flex justify-between items-center");
+                top.appendChild(el('span', "text-sm font-bold text-indigo-300", t('block') + " #" + b.index));
+                top.appendChild(el('span', "text-xs text-slate-500", new Date(b.timestamp * 1000).toLocaleString()));
+                row.appendChild(top); row.appendChild(el('div', "text-xs text-slate-500 mt-1 break-all", t('hash') + ": " + short(b.hash)));
+                row.appendChild(el('div', "text-xs text-slate-500 mt-1", t('txs') + ": " + b.tx_count + " · " + t('miner') + ": " + short(b.miner))); box.appendChild(row);
+            });
+            if (d.blocks.length) exOldest = d.blocks[d.blocks.length - 1].index;
+            document.getElementById('exMore').classList.toggle('hidden', exOldest === null || exOldest <= 0);
+        }
+
+        function closeDetail() { document.getElementById('exDetail').classList.add('hidden'); document.getElementById('exList').classList.remove('hidden'); }
+        function showDetail() {
+            document.getElementById('exList').classList.add('hidden'); const d = document.getElementById('exDetail'); d.innerHTML = ""; d.classList.remove('hidden');
+            const back = el('button', "text-sm text-indigo-400 hover:underline mb-3", t('back')); back.onclick = closeDetail; d.appendChild(back); return d;
+        }
+        function addrSpan(addr) {
+            if (ADDR_RE.test(addr)) { const s = el('span', "text-indigo-300 link break-all", addr); s.onclick = () => openAddress(addr); return s; }
+            return el('span', "text-slate-400 break-all", addr);
+        }
+        function field(parent, label, value, copyable) {
+            const row = el('div', "mb-2"); row.appendChild(el('div', "text-xs text-slate-500", label));
+            const v = el('div', "text-xs text-white font-mono break-all", String(value)); row.appendChild(v);
+            if (copyable) { const b = el('button', "text-xs text-indigo-400 hover:underline", (lang === 'ru' ? 'копировать' : 'copy')); b.onclick = () => copyText(String(value), b); row.appendChild(b); }
+            parent.appendChild(row);
+        }
+        async function openBlock(index) {
+            const res = await fetch('/block/' + index); if (!res.ok) { alert(t('block') + " not found"); return; }
+            const b = await res.json(); const d = showDetail(); d.appendChild(el('h3', "text-lg font-bold text-white mb-3", t('block') + " #" + b.index));
+            const info = el('div', "bg-slate-900/60 rounded-xl p-3 border border-slate-700 mb-4");
+            field(info, t('hash'), b.hash, true); field(info, t('prev_hash'), b.previous_hash, true); field(info, t('time'), new Date(b.timestamp * 1000).toLocaleString());
+            field(info, t('nonce'), b.nonce); field(info, t('difficulty'), b.difficulty); field(info, t('solve_time'), b.solve_time + " " + t('sec')); d.appendChild(info);
+            const nav = el('div', "flex justify-between mb-4");
+            if (b.index > 0) { const p = el('button', "text-sm text-indigo-400 hover:underline", "← " + t('block') + " #" + (b.index - 1)); p.onclick = () => openBlock(b.index - 1); nav.appendChild(p); } 
+            else nav.appendChild(el('span'));
+            const n = el('button', "text-sm text-indigo-400 hover:underline", t('block') + " #" + (b.index + 1) + " →"); n.onclick = () => openBlock(b.index + 1); nav.appendChild(n); d.appendChild(nav);
+            d.appendChild(el('h4', "text-sm font-bold text-white mb-2", t('txs') + " (" + b.transactions.length + ")"));
+            if (!b.transactions.length) d.appendChild(el('p', "text-slate-500 text-sm", t('history_empty')));
+            b.transactions.forEach(tx => {
+                const row = el('div', "bg-slate-900/60 rounded-xl p-3 border border-slate-700 mb-2 text-xs");
+                const from = el('div', "mb-1"); from.appendChild(el('span', "text-slate-500", t('from') + ": "));
+                from.appendChild(tx.sender === "System" ? el('span', "text-green-400", t('block_reward')) : tx.sender === "Fee" ? el('span', "text-yellow-400", t('block_fees')) : addrSpan(tx.sender));
+                const to = el('div', "mb-1"); to.appendChild(el('span', "text-slate-500", t('to') + ": ")); to.appendChild(addrSpan(tx.recipient));
+                row.appendChild(from); row.appendChild(to); row.appendChild(el('div', "text-white font-bold", tx.amount + " KAZ" + (tx.fee ? " · " + t('commission') + " " + tx.fee : ""))); d.appendChild(row);
+            });
+        }
+        async function openAddress(addr) {
+            const [bal, hist] = await Promise.all([fetch('/balance/' + addr).then(r => r.json()), fetch('/history/' + addr + '?limit=1000').then(r => r.json())]);
+            const d = showDetail(); d.appendChild(el('h3', "text-lg font-bold text-white mb-3", t('address')));
+            const info = el('div', "bg-slate-900/60 rounded-xl p-3 border border-slate-700 mb-4");
+            field(info, t('address'), addr, true); field(info, t('balance'), bal.balance + " KAZ"); d.appendChild(info);
+            d.appendChild(el('h4', "text-sm font-bold text-white mb-2", t('history')));
+            const box = el('div', "space-y-2 max-h-80 overflow-y-auto"); renderHistory(box, hist.history, false, false); d.appendChild(box);
+        }
+        function exSearch() {
+            const q = document.getElementById('exSearch').value.trim(); if (!q) return;
+            if (/^\d+$/.test(q)) openBlock(parseInt(q, 10)); else if (ADDR_RE.test(q)) openAddress(q); else alert(t('enter_block_or_addr'));
+        }
+        function toggleSeedPhrase() {
+            const box = document.getElementById('seedContainer'); const disp = document.getElementById('seedDisplay');
+            const seed = (typeof currentSeed !== 'undefined' && currentSeed) ? currentSeed : (localStorage.getItem('kazcoin_seed') || '');
+            if (!box || !disp) return; if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+            if (!seed) { alert(t('seed_not_found')); return; } disp.textContent = seed; box.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
